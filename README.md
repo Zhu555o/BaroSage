@@ -6,6 +6,9 @@ BaroSage is a local, Node.js-native **MCP (Model Context Protocol) server** for 
 
 Inspired by [RimSage](https://github.com/realloon/RimSage), BaroSage replaces Bun-specific APIs with native **Node.js (>=22.18, verified on v26.15.1)** (`node:sqlite` + FTS5, `node:test`, native TypeScript stripping), upgrades C# parsing to handle real human-authored source code (`#if CLIENT`/`SERVER`, comments, raw/interpolated strings, partial classes), and links **Barotrauma and LuaCsForBarotraumaPlugin** into one cross-referenced index with **auto-updating documentation**.
 
+> [!WARNING]
+> **AI-Generated Content Notice:** This repository's code, tests, and documentation were largely generated with AI assistance (**Antigravity**, Google DeepMind's agentic AI assistant). Although automated tests, typechecks, and documentation drift checks pass, outputs and behavior may still contain inaccuracies or edge-case bugs. Please review the code and verify important answers directly against the upstream Barotrauma and LuaCsForBarotraumaPlugin source code before relying on them in production or security-sensitive environments.
+
 ## Current Index Status
 
 <!-- AUTO-GENERATED:START:STATUS -->
@@ -137,6 +140,7 @@ See [`docs/UPDATING.md`](./docs/UPDATING.md) for Windows Task Scheduler automati
 - **[RimSage](https://github.com/realloon/RimSage)** (by **Vortex**): BaroSage's MCP architecture, tool workflow, and core design are deeply inspired by RimSage, and BaroSage adopts RimSage's original **MIT License**. Special thanks to the RimSage author for creating and open-sourcing such a clean, practical game-modding MCP server.
 - **[Barotrauma](https://github.com/FakeFishGames/Barotrauma)** (by **FakeFish Games**): Source code and C# XML serialization attributes referenced by local indexing.
 - **[LuaCsForBarotraumaPlugin](https://github.com/Luatrauma/LuaCsForBarotraumaPlugin)** (by **Luatrauma / Evil Factory** and contributors): Lua/C# modding framework, hooks, globals, and Harmony patch mappings referenced by local indexing.
+- **Antigravity** (Google DeepMind): Agentic AI assistant that assisted with BaroSage's architecture design, implementation, testing, verification, and documentation.
 
 ## License
 

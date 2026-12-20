@@ -6,6 +6,9 @@ BaroSage 是一个基于本地 **Node.js** 运行的 **MCP（模型上下文协�
 
 本项目受 [RimSage](https://github.com/realloon/RimSage) 启发，移除了对 Bun 的依赖，完全基于原生 **Node.js（>=22.18，已在 v26.15.1 验证）** 构建（`node:sqlite` + FTS5、`node:test`、原生 TypeScript 类型剥离），升级了 C# 词法分析器以正确处理真实源码（`#if CLIENT`/`SERVER`、注释、原始/插值字符串、分部类），并将 **Barotrauma 与 LuaCsForBarotraumaPlugin** 整合进同一套可交叉检索、可自动更新文档的索引体系中。
 
+> [!WARNING]
+> **AI 生成内容警告：** 本项目的代码、测试与文档主要由 AI 辅助工具 **Antigravity**（Google DeepMind 开发的智能体 AI 助手）生成。尽管项目已通过自动化测试、类型检查与文档漂移校验，仍可能存在细微误差或边界缺陷。在生产环境或安全敏感场景使用前，请务必自行审阅代码，并以 Barotrauma 与 LuaCsForBarotraumaPlugin 的上游源码为准进行核实。
+
 ## 当前索引状态
 
 <!-- AUTO-GENERATED:START:STATUS -->
@@ -137,6 +140,7 @@ npm run refresh -- --pull # 完整流程：上游拉取 -> 重建索引 -> 更�
 - **[RimSage](https://github.com/realloon/RimSage)**（作者：**Vortex**）：BaroSage 的 MCP 架构、工具工作流与核心设计均深受 RimSage 启发，并沿用 RimSage 的原始 **MIT 许可证**。衷心感谢 RimSage 作者打造并开源了如此清晰实用的游戏模组 MCP 服务器。
 - **[Barotrauma](https://github.com/FakeFishGames/Barotrauma)**（**FakeFish Games**）：本地索引所引用的游戏源码及 C# XML 序列化属性定义。
 - **[LuaCsForBarotraumaPlugin](https://github.com/Luatrauma/LuaCsForBarotraumaPlugin)**（**Luatrauma / Evil Factory** 及贡献者）：本地索引所引用的 Lua/C# 模组框架、钩子、全局绑定与 Harmony 补丁映射。
+- **Antigravity**（Google DeepMind）：参与辅助完成 BaroSage 的架构设计、代码实现、测试验证与文档编写的智能体 AI 助手。
 
 ## 许可证
 
