@@ -1,10 +1,10 @@
 # BaroSage
 
-BaroSage is a local, Node.js-native **MCP (Model Context Protocol) server** for searching, browsing, and cross-referencing **Barotrauma** and **LuaCsForBarotraumaPlugin** source code, XML schemas/definitions, Lua hooks, Lua↔C# bindings, Harmony patches, and console commands.
+**English** | [简体中文](./README.zh-CN.md)
 
-Inspired by [RimSage](https://github.com/realloon/RimSage), BaroSage replaces Bun-specific APIs with native **Node.js (>=22.18, verified on v26.15.1)** (`node:sqlite` + FTS5, `node:test`, native TypeScript stripping), upgrades C# parsing to handle real human-authored source code (`#if CLIENT`/`SERVER`, comments, raw/interpolated strings, partial classes), and links **Barotrauma ↔ LuaCsForBarotraumaPlugin** into one cross-referenced index with **auto-updating documentation**.
+BaroSage is a local, Node.js-native **MCP (Model Context Protocol) server** for searching, browsing, and cross-referencing **Barotrauma** and **LuaCsForBarotraumaPlugin** source code, XML schemas/definitions, Lua hooks, Lua-to-C# bindings, Harmony patches, and console commands.
 
-> **中文简介：** BaroSage 是一个面向 Barotrauma 与 LuaCsForBarotraumaPlugin 的本地 MCP 服务器，基于 Node.js 内置 `node:sqlite`（FTS5）和 TypeScript 直接运行，无需 Bun。支持源码正则检索、分部类合并读取、官方 `[Serialize]` XML 属性说明、Lua Hook / 全局绑定 / Harmony 补丁交叉查询，以及可重复执行的自动文档更新流水线。
+Inspired by [RimSage](https://github.com/realloon/RimSage), BaroSage replaces Bun-specific APIs with native **Node.js (>=22.18, verified on v26.15.1)** (`node:sqlite` + FTS5, `node:test`, native TypeScript stripping), upgrades C# parsing to handle real human-authored source code (`#if CLIENT`/`SERVER`, comments, raw/interpolated strings, partial classes), and links **Barotrauma and LuaCsForBarotraumaPlugin** into one cross-referenced index with **auto-updating documentation**.
 
 ## Current Index Status
 
@@ -45,7 +45,7 @@ Full parameter tables and generated reference catalogs live in [`docs/generated/
 | MCP SDK | `@modelcontextprotocol/server` v2 on Bun | `@modelcontextprotocol/server` v2 + `@modelcontextprotocol/node` |
 | Search | `LIKE '%q%'` on XML defs | SQLite **FTS5** (`unicode61`, `bm25()`) across all entity tables |
 | C# parsing | Naive brace count (decompiled C#) | Lexer aware of comments, strings, `#if CLIENT/SERVER`, partials, records, delegates |
-| XML handling | Lossy JSON→XML round-trip for RimWorld `<Defs>` | Verbatim `rawXml` ranges + live C# `[Serialize]` schema docs |
+| XML handling | Lossy JSON-to-XML round-trip for RimWorld `<Defs>` | Verbatim `rawXml` ranges + live C# `[Serialize]` schema docs |
 | Cross-repo | Single game repo | Unified **Barotrauma + LuaCs + optional vanilla `Content/`** index |
 | Docs | Hand-written README | Deterministic `docs/generated/*.md` + `--check` drift guard + CI workflows |
 
@@ -78,7 +78,7 @@ npm test
 Run the server:
 
 ```powershell
-npm start        # stdio transport (for local MCP clients)
+npm start           # stdio transport (for local MCP clients)
 npm run start:http  # Streamable HTTP on http://127.0.0.1:3456/mcp (/health for probes)
 ```
 
@@ -115,7 +115,7 @@ Start `npm run start:http`, then point your MCP client at:
 }
 ```
 
-> Add `"BAROTRAUMA_CONTENT_DIR": "C:/Program Files (x86)/Steam/steamapps/common/Barotrauma/Content"` to `env` if you have a local game installation and want vanilla XML defs indexed alongside the C# `[Serialize]` schema.
+> Add `"BAROTRAUMA_CONTENT_DIR": "/path/to/Barotrauma/Content"` to `env` if you have a local game installation and want vanilla XML defs indexed alongside the C# `[Serialize]` schema.
 
 ## Sustainable Auto-Updating Commands
 
@@ -132,13 +132,11 @@ npm run refresh -- --pull # Full upstream pull + rebuild + docs update
 
 See [`docs/UPDATING.md`](./docs/UPDATING.md) for Windows Task Scheduler automation, GitHub Actions scheduled PRs, and troubleshooting, and [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) for design details.
 
-## Acknowledgements / 致谢
+## Acknowledgements
 
 - **[RimSage](https://github.com/realloon/RimSage)** (by **Vortex**): BaroSage's MCP architecture, tool workflow, and core design are deeply inspired by RimSage, and BaroSage adopts RimSage's original **MIT License**. Special thanks to the RimSage author for creating and open-sourcing such a clean, practical game-modding MCP server.
 - **[Barotrauma](https://github.com/FakeFishGames/Barotrauma)** (by **FakeFish Games**): Source code and C# XML serialization attributes referenced by local indexing.
 - **[LuaCsForBarotraumaPlugin](https://github.com/Luatrauma/LuaCsForBarotraumaPlugin)** (by **Luatrauma / Evil Factory** and contributors): Lua/C# modding framework, hooks, globals, and Harmony patch mappings referenced by local indexing.
-
-> **致谢：** 衷心感谢 **[RimSage](https://github.com/realloon/RimSage)**（作者 **Vortex**）开源了清晰实用的游戏模组 MCP 服务器设计。BaroSage 的架构思路与工具工作流深受 RimSage 启发，并沿用 RimSage 的原始 **MIT 许可证**。同时感谢 **FakeFish Games**（[Barotrauma](https://github.com/FakeFishGames/Barotrauma)）以及 **Luatrauma / Evil Factory**（[LuaCsForBarotraumaPlugin](https://github.com/Luatrauma/LuaCsForBarotraumaPlugin)）维护相关开源仓库。
 
 ## License
 

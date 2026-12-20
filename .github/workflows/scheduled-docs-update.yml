@@ -57,7 +57,7 @@ jobs:
         id: diff
         working-directory: BaroSage
         run: |
-          if git status --porcelain docs/generated README.md data/sources-manifest.json data/history.json | grep -q .; then
+          if git status --porcelain docs/generated README.md README.zh-CN.md data/sources-manifest.json data/history.json | grep -q .; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -77,5 +77,6 @@ jobs:
           add-paths: |
             docs/generated
             README.md
+            README.zh-CN.md
             data/sources-manifest.json
             data/history.json

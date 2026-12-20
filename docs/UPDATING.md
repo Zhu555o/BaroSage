@@ -66,14 +66,4 @@ Afterwards, check `git status` and `docs/generated/INDEX_REPORT.md` to review de
 Two workflows are provided in `.github/workflows/`:
 
 - `ci.yml` — runs `npm ci`, `npm run typecheck`, `npm test`, and verifies docs consistency on push/PR.
-- `scheduled-docs-update.yml` — weekly cron (`workflow_dispatch` enabled) that shallow-clones upstream `Barotrauma` and `LuaCsForBarotraumaPlugin`, runs `npm run refresh`, and opens a PR if `docs/generated/`, `README.md`, `data/sources-manifest.json`, or `data/history.json` changed.
-
-## 中文快速维护提示
-
-每次 Barotrauma 或 LuaCs 更新后，只需执行一条命令：
-
-```powershell
-npm run refresh -- --pull
-```
-
-如果本地仓库有未提交修改或处于离线状态，脚本会安全跳过 `git pull` 并给出 `WARN` 提示；查看 `docs/generated/INDEX_REPORT.md` 即可看到与上一版本快照的数量变化对比。
+- `scheduled-docs-update.yml` — weekly cron (`workflow_dispatch` enabled) that shallow-clones upstream `Barotrauma` and `LuaCsForBarotraumaPlugin`, runs `npm run refresh`, and opens a PR if `docs/generated/`, `README.md`, `README.zh-CN.md`, `data/sources-manifest.json`, or `data/history.json` changed.

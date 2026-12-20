@@ -614,6 +614,92 @@ function renderReadmeToolsBlock(): string {
   return rows.join('\n')
 }
 
+const TOOL_ZH_SUMMARY: Record<string, { category: string; description: string }> = {
+  search_source: {
+    category: '源码',
+    description:
+      '使用 ripgrep（rg）在 Barotrauma、LuaCsForBarotraumaPlugin、可选原版 Content XML 与文档中执行正则/文本检索，默认排除 .git 及非 BarotraumaCore 的第三方 Libraries/。',
+  },
+  read_file: {
+    category: '源码',
+    description:
+      '通过 MultiRootSandbox 安全读取 Barotrauma、LuaCsForBarotraumaPlugin、原版 Content 或文档中的指定行范围。',
+  },
+  list_directory: {
+    category: '源码',
+    description:
+      '列出沙箱仓库目录中的非隐藏条目（目录优先并按字母排序）；路径为空时列出已配置的全部根目录。',
+  },
+  search_csharp_symbols: {
+    category: 'C#',
+    description:
+      '全文检索 Barotrauma 与 LuaCsForBarotraumaPlugin 中已索引的 C# 类型（类、结构体、接口、枚举、记录、委托）及其成员名。',
+  },
+  read_csharp_symbol: {
+    category: 'C#',
+    description:
+      '从磁盘读取某 C# 类型的全部匹配分部声明（或跨分部提取指定成员），自动汇总长代码块并可附带目标 Harmony 补丁与 Lua 钩子。',
+  },
+  search_xml_defs: {
+    category: 'XML',
+    description:
+      '全文检索已索引的 XML 定义（Barotrauma LocalMods/Data、LuaCs ContentPackageBuilder 以及可选的 BAROTRAUMA_CONTENT_DIR）。',
+  },
+  get_xml_def: {
+    category: 'XML',
+    description:
+      '按精确标识符（忽略大小写）获取原始 XML 定义，包含文件/行号头、引用的钩子以及可选的 variantof/inherit 父链。',
+  },
+  search_xml_schema: {
+    category: 'XML',
+    description:
+      '检索从 Barotrauma C# 源码提取的 [Serialize(...)] XML 属性模式，提供权威属性名、类型、默认值、存档标记与官方说明。',
+  },
+  search_lua_hooks: {
+    category: 'LuaCs',
+    description:
+      '全文检索已索引的 LuaCs 钩子与事件，返回钩子名、运行域、C# IEvent 接口/方法、签名、返回值取消行为、Harmony 目标与源码位置。',
+  },
+  search_lua_bindings: {
+    category: 'LuaCs',
+    description:
+      '检索 LuaCs Lua 全局绑定（关联至 Barotrauma C# 类型）、针对 Barotrauma 方法的 Harmony 补丁以及 Barotrauma/LuaCs 控制台命令。',
+  },
+  get_index_status: {
+    category: '元信息',
+    description:
+      '检查 SQLite 索引元数据、各表实时行数、BAROTRAUMA_CONTENT_DIR 配置状态，并对比本地 git HEAD 以判断索引是否过期。',
+  },
+}
+
+function renderReadmeStatusBlockZh(manifest: SourcesManifest, stats: IndexStats): string {
+  const bt = manifest.repos.barotrauma
+  const lc = manifest.repos.luacs
+  const ct = manifest.repos.content
+  return [
+    '| 指标 | 当前快照 |',
+    '| --- | --- |',
+    `| Barotrauma | ${bt.exists ? `\`${bt.commit?.slice(0, 8) ?? '?'}\`（v${bt.gameVersion ?? '?'}）` : '未找到'} |`,
+    `| LuaCsForBarotraumaPlugin | ${lc.exists ? `\`${lc.commit?.slice(0, 8) ?? '?'}\`（游戏 v${lc.gameVersion ?? '?'}，模组 v${lc.modVersion ?? '?'}）` : '未找到'} |`,
+    `| 原版 \`Content/\` XML | ${ct.exists ? `${formatCount(ct.fileCount ?? 0)} 个 XML 文件` : '可选（未配置 `BAROTRAUMA_CONTENT_DIR`）'} |`,
+    `| 索引总量 | ${formatCount(stats.csharpSymbols)} 个 C# 类型 · ${formatCount(stats.xmlSerializeProps)} 个 \`[Serialize]\` 属性 · ${formatCount(stats.xmlDefs)} 个 XML 定义 · ${formatCount(stats.luaHooks)} 个 Lua 钩子 · ${formatCount(stats.luaGlobals)} 个 Lua 绑定 · ${formatCount(stats.harmonyPatches)} 个 Harmony 补丁 · ${formatCount(stats.consoleCommands)} 条命令 |`,
+  ].join('\n')
+}
+
+function renderReadmeToolsBlockZh(): string {
+  const rows = [
+    '| 工具 | 分类 | 用途 |',
+    '| --- | --- | --- |',
+  ]
+  for (const tool of TOOL_CATALOG) {
+    const zh = TOOL_ZH_SUMMARY[tool.name]
+    const category = zh ? zh.category : escapeMdCell(tool.category)
+    const description = zh ? escapeMdCell(zh.description, 1000) : escapeMdCell(tool.description, 1000)
+    rows.push(`| \`${tool.name}\` | ${category} | ${description} |`)
+  }
+  return rows.join('\n')
+}
+
 function replaceManagedBlock(content: string, key: string, replacement: string): string {
   const startMarker = `<!-- AUTO-GENERATED:START:${key} -->`
   const endMarker = `<!-- AUTO-GENERATED:END:${key} -->`
@@ -693,6 +779,18 @@ export async function generateDocs(
       )
       nextReadme = replaceManagedBlock(nextReadme, 'TOOLS', renderReadmeToolsBlock())
       targets.set(readmePath, nextReadme)
+    }
+
+    const readmeZhPath = join(config.projectRoot, 'README.zh-CN.md')
+    if (existsSync(readmeZhPath)) {
+      const currentReadmeZh = readFileSync(readmeZhPath, 'utf8')
+      let nextReadmeZh = replaceManagedBlock(
+        currentReadmeZh,
+        'STATUS',
+        renderReadmeStatusBlockZh(manifest, stats),
+      )
+      nextReadmeZh = replaceManagedBlock(nextReadmeZh, 'TOOLS', renderReadmeToolsBlockZh())
+      targets.set(readmeZhPath, nextReadmeZh)
     }
 
     const updatedFiles: string[] = []
