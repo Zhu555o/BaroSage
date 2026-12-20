@@ -132,6 +132,14 @@ npm run refresh -- --pull # Full upstream pull + rebuild + docs update
 
 See [`docs/UPDATING.md`](./docs/UPDATING.md) for Windows Task Scheduler automation, GitHub Actions scheduled PRs, and troubleshooting, and [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) for design details.
 
+## Acknowledgements / 致谢
+
+- **[RimSage](https://github.com/realloon/RimSage)** (by **Vortex**): BaroSage's MCP architecture, tool workflow, and core design are deeply inspired by RimSage, and BaroSage adopts RimSage's original **MIT License**. Special thanks to the RimSage author for creating and open-sourcing such a clean, practical game-modding MCP server.
+- **[Barotrauma](https://github.com/FakeFishGames/Barotrauma)** (by **FakeFish Games**): Source code and C# XML serialization attributes referenced by local indexing.
+- **[LuaCsForBarotraumaPlugin](https://github.com/Luatrauma/LuaCsForBarotraumaPlugin)** (by **Luatrauma / Evil Factory** and contributors): Lua/C# modding framework, hooks, globals, and Harmony patch mappings referenced by local indexing.
+
+> **致谢：** 衷心感谢 **[RimSage](https://github.com/realloon/RimSage)**（作者 **Vortex**）开源了清晰实用的游戏模组 MCP 服务器设计。BaroSage 的架构思路与工具工作流深受 RimSage 启发，并沿用 RimSage 的原始 **MIT 许可证**。同时感谢 **FakeFish Games**（[Barotrauma](https://github.com/FakeFishGames/Barotrauma)）以及 **Luatrauma / Evil Factory**（[LuaCsForBarotraumaPlugin](https://github.com/Luatrauma/LuaCsForBarotraumaPlugin)）维护相关开源仓库。
+
 ## License
 
-[MIT](./LICENSE)
+Licensed under the original [MIT License](./LICENSE) of [RimSage](https://github.com/realloon/RimSage) (`Copyright (c) 2026 Vortex`).

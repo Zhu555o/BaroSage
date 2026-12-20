@@ -4,6 +4,11 @@
   "description": "MCP server for searching and cross-referencing Barotrauma and LuaCsForBarotraumaPlugin source code, XML definitions, Lua hooks, Harmony patches, and auto-updating modding docs.",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Zhu555o/BaroSage.git"
+  },
+  "homepage": "https://github.com/Zhu555o/BaroSage#readme",
   "main": "src/stdio.ts",
   "engines": {
     "node": ">=22.18.0"
