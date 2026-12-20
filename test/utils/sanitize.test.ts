@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { join, resolve } from 'node:path'
 import { describe, it } from 'node:test'
 import { sanitizeRemoteUrl, sanitizeText, toSafeDisplayPath } from '../../src/utils/sanitize.ts'
 
@@ -69,16 +70,17 @@ describe('sanitizeText', () => {
 
 describe('toSafeDisplayPath', () => {
   it('returns portable relative paths inside baseDir and fallback outside', () => {
-    const base = 'D:\\Workspace\\BaroSage'
-    assert.equal(toSafeDisplayPath('D:\\Workspace\\BaroSage\\data\\index.db', base), 'data/index.db')
-    assert.equal(toSafeDisplayPath('D:\\Workspace\\BaroSage\\docs', base), 'docs')
-    assert.equal(toSafeDisplayPath('D:\\Workspace\\BaroSage', base), '.')
+    const workspace = resolve('tmp-workspace')
+    const base = join(workspace, 'BaroSage')
+    assert.equal(toSafeDisplayPath(join(base, 'data', 'index.db'), base), 'data/index.db')
+    assert.equal(toSafeDisplayPath(join(base, 'docs'), base), 'docs')
+    assert.equal(toSafeDisplayPath(base, base), '.')
     assert.equal(
-      toSafeDisplayPath('C:\\Program Files (x86)\\Steam\\Barotrauma\\Content', base, '(external)'),
+      toSafeDisplayPath(resolve('external-steam', 'Barotrauma', 'Content'), base, '(external)'),
       '(external)',
     )
     assert.equal(
-      toSafeDisplayPath('D:\\Workspace\\OtherRepo', base, '(outside)'),
+      toSafeDisplayPath(join(workspace, 'OtherRepo'), base, '(outside)'),
       '(outside)',
     )
     assert.equal(toSafeDisplayPath('', base), '')
