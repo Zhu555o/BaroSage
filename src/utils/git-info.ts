@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, isAbsolute, join, relative } from 'node:path'
 import type { BaroSageConfig } from '../config.ts'
 import type { RepoName, SourceRepoManifest, SourcesManifest } from '../types.ts'
+import { sanitizeRemoteUrl } from './sanitize.ts'
 
 function runGit(repoDir: string, args: string[]): string | null {
   try {
@@ -132,7 +133,8 @@ export function inspectRepo(
     }
   }
 
-  const remoteUrl = runGit(repoDir, ['remote', 'get-url', 'origin'])
+  const rawRemoteUrl = runGit(repoDir, ['remote', 'get-url', 'origin'])
+  const remoteUrl = rawRemoteUrl ? sanitizeRemoteUrl(rawRemoteUrl) : null
   const branch = runGit(repoDir, ['rev-parse', '--abbrev-ref', 'HEAD'])
   const commit = runGit(repoDir, ['rev-parse', 'HEAD'])
   const commitDate = runGit(repoDir, ['log', '-1', '--format=%cI'])

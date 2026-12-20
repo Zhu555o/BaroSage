@@ -12,6 +12,7 @@ import {
 import { escapeLikePattern } from '../utils/fts.ts'
 import { errorResponse, textResponse, type McpToolResponse } from '../utils/mcp-response.ts'
 import type { MultiRootSandbox } from '../utils/path-sandbox.ts'
+import { sanitizeText } from '../utils/sanitize.ts'
 
 export const readCSharpSymbolInputSchema = z.object({
   type_name: z
@@ -278,6 +279,11 @@ export function readCSharpSymbolImpl(
   let linesUsed = 0
   let memberHits = 0
 
+  const sensitiveRoots = sandbox.listRoots().map(name => ({
+    path: sandbox.getRoot(name) ?? undefined,
+    label: `${name}:`,
+  }))
+
   for (const row of partials) {
     targetNames.add(row.typeName)
     targetNames.add(row.fullName)
@@ -291,7 +297,9 @@ export function readCSharpSymbolImpl(
     try {
       fullPath = sandbox.validateAndResolve(row.repo as SandboxRootName, row.filePath)
     } catch (error) {
-      sections.push(`${header}\n[ERROR] ${error instanceof Error ? error.message : String(error)}`)
+      sections.push(
+        `${header}\n[ERROR] ${sanitizeText(error instanceof Error ? error.message : String(error), sensitiveRoots)}`,
+      )
       continue
     }
 
@@ -305,7 +313,7 @@ export function readCSharpSymbolImpl(
       source = readFileSync(fullPath, 'utf8')
     } catch (error) {
       sections.push(
-        `${header}\n[ERROR] Could not read file: ${error instanceof Error ? error.message : String(error)}`,
+        `${header}\n[ERROR] Could not read file: ${sanitizeText(error instanceof Error ? error.message : String(error), sensitiveRoots)}`,
       )
       continue
     }

@@ -8,6 +8,7 @@ import type { RepoName, SourceRepoManifest, SourcesManifest } from '../types.ts'
 import { formatCount } from '../utils/format.ts'
 import { collectSourcesManifest } from '../utils/git-info.ts'
 import { textResponse, type McpToolResponse } from '../utils/mcp-response.ts'
+import { toSafeDisplayPath } from '../utils/sanitize.ts'
 
 export const getIndexStatusInputSchema = z.object({})
 
@@ -77,15 +78,23 @@ export function collectIndexStatus(
 ): IndexStatusReport {
   const databaseExists = db !== null || existsSync(config.dbPath)
   const liveManifest = collectSourcesManifest(config)
+  const safeDbPath = toSafeDisplayPath(config.dbPath, config.projectRoot, 'index.db')
+  const safeContentDir = config.barotraumaContentDir
+    ? toSafeDisplayPath(
+        config.barotraumaContentDir,
+        config.projectRoot,
+        '(external BAROTRAUMA_CONTENT_DIR)',
+      )
+    : null
 
   if (!db) {
     return {
-      databasePath: config.dbPath,
+      databasePath: safeDbPath,
       databaseExists,
       schemaVersion: null,
       indexedAt: null,
       contentConfigured: config.barotraumaContentDir !== null && existsSync(config.barotraumaContentDir),
-      contentDir: config.barotraumaContentDir,
+      contentDir: safeContentDir,
       counts: {
         csharpSymbols: 0,
         xmlSerializeProps: 0,
@@ -148,13 +157,13 @@ export function collectIndexStatus(
       const note = !config.barotraumaContentDir
         ? 'Not configured (set BAROTRAUMA_CONTENT_DIR to index vanilla XML Content/)'
         : !live.exists
-          ? `Configured path does not exist: ${config.barotraumaContentDir}`
+          ? `Configured BAROTRAUMA_CONTENT_DIR path does not exist: ${safeContentDir}`
           : stale
             ? 'BAROTRAUMA_CONTENT_DIR availability changed since last index'
             : undefined
       return {
         repo,
-        path: live.path,
+        path: safeContentDir ?? '',
         existsOnDisk: live.exists,
         indexedCommit: null,
         currentCommit: null,
@@ -175,7 +184,7 @@ export function collectIndexStatus(
       (live.exists && !indexedCommit) ||
       (indexedCommit !== null && live.commit !== null && indexedCommit !== live.commit)
     const note = !live.exists
-      ? `Repository directory missing: ${live.path}`
+      ? `Repository directory for "${repo}" is missing`
       : !indexedCommit
         ? 'Commit SHA not recorded in index metadata'
         : stale
@@ -203,12 +212,12 @@ export function collectIndexStatus(
     : 'Index is up to date. Run `npm run refresh -- --pull` when upstream Barotrauma or LuaCs updates.'
 
   return {
-    databasePath: config.dbPath,
+    databasePath: safeDbPath,
     databaseExists: true,
     schemaVersion,
     indexedAt,
     contentConfigured: liveContentConfigured,
-    contentDir: config.barotraumaContentDir,
+    contentDir: safeContentDir,
     counts,
     repos,
     overallStatus,

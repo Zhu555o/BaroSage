@@ -620,5 +620,43 @@ describe('MCP tool implementations', () => {
     assert.match(getText(live), /harmony_patches:\s+2/)
     assert.match(getText(live), /console_commands:\s+2/)
     assert.match(getText(live), /content \[OK\]/)
+    assert.ok(!getText(missing).includes(rootDir), 'missing status must not leak host rootDir')
+    assert.ok(!getText(live).includes(rootDir), 'live status must not leak host rootDir')
+
+    const externalMissingContent = join(tmpdir(), 'barosage-nonexistent-external-content-xyz')
+    const extConfig = loadConfig({
+      projectRoot: rootDir,
+      barotraumaRepoDir: btDir,
+      luacsRepoDir: luacsDir,
+      barotraumaContentDir: externalMissingContent,
+      dataDir,
+      docsDir,
+    })
+    const extStatus = getText(getIndexStatusImpl(db, extConfig))
+    assert.ok(!extStatus.includes(externalMissingContent), 'must not leak external content path')
+    assert.match(extStatus, /\(external BAROTRAUMA_CONTENT_DIR\)/)
+  })
+
+  it('searchSourceImpl does not leak host path when configured repo directory is missing', async () => {
+    const missingBt = join(rootDir, 'MissingBarotrauma')
+    const missingConfig = loadConfig({
+      projectRoot: rootDir,
+      barotraumaRepoDir: missingBt,
+      luacsRepoDir: luacsDir,
+      dataDir,
+      docsDir,
+    })
+    const missingSandbox = new MultiRootSandbox({
+      barotrauma: missingBt,
+      luacs: luacsDir,
+      docs: docsDir,
+    })
+    const res = await searchSourceImpl(missingConfig, missingSandbox, {
+      query: 'Reactor',
+      repo: 'barotrauma',
+    })
+    assert.equal(res.isError, true)
+    assert.ok(!getText(res).includes(rootDir), 'missing repo error must not leak host rootDir')
+    assert.match(getText(res), /"barotrauma"/)
   })
 })

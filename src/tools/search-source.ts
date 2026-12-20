@@ -8,6 +8,7 @@ import type { SandboxRootName } from '../types.ts'
 import { truncateBytes, truncateLines } from '../utils/format.ts'
 import { errorResponse, textResponse, type McpToolResponse } from '../utils/mcp-response.ts'
 import type { MultiRootSandbox } from '../utils/path-sandbox.ts'
+import { sanitizeText } from '../utils/sanitize.ts'
 
 const MAX_STDOUT_BYTES = 100 * 1024
 const HARD_BUFFER_BYTES = 128 * 1024
@@ -177,10 +178,18 @@ export async function searchSourceImpl(
       return errorResponse(`Sandbox root "${repo}" is not configured.`)
     }
     if (!existsSync(rootPath)) {
-      return errorResponse(`Configured directory for "${repo}" does not exist: ${rootPath}`)
+      return errorResponse(`Configured directory for "${repo}" does not exist on disk.`)
     }
     targets.push(repo)
   }
+
+  const sensitiveRoots = [
+    { path: config.projectRoot, label: '<project>' },
+    ...sandbox.listRoots().map(name => ({
+      path: sandbox.getRoot(name) ?? undefined,
+      label: `${name}:`,
+    })),
+  ]
 
   if (targets.length === 0) {
     return errorResponse('No configured source directories exist on disk.')
@@ -222,12 +231,14 @@ export async function searchSourceImpl(
           'ripgrep (rg) was not found on PATH. Install ripgrep (e.g. `winget install BurntSushi.ripgrep.MSVC` or `scoop install ripgrep`).',
         )
       }
-      return errorResponse(`Failed to execute rg in "${rootName}": ${result.error.message}`)
+      return errorResponse(
+        `Failed to execute rg in "${rootName}": ${sanitizeText(result.error.message, sensitiveRoots)}`,
+      )
     }
 
     if (result.exitCode === 2 && !result.cappedBytes) {
       return errorResponse(
-        `ripgrep error in "${rootName}": ${result.stderr || 'invalid query or arguments'}`,
+        `ripgrep error in "${rootName}": ${sanitizeText(result.stderr || 'invalid query or arguments', sensitiveRoots)}`,
       )
     }
 

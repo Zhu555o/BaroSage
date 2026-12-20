@@ -146,12 +146,14 @@ describe('MCP server & HTTP transport integration', () => {
 
       const statusRes = await client.readResource({ uri: 'barosage://status' })
       const statusText = 'text' in statusRes.contents[0] ? statusRes.contents[0].text : ''
+      assert.ok(!statusText.includes(rootDir), 'barosage://status must not leak host rootDir')
       const statusJson = JSON.parse(statusText) as { counts: { csharpSymbols: number; luaHooks: number } }
       assert.equal(statusJson.counts.csharpSymbols, 1)
       assert.equal(statusJson.counts.luaHooks, 1)
 
       const docsIndexRes = await client.readResource({ uri: 'barosage://docs/index' })
       const docsIndexText = 'text' in docsIndexRes.contents[0] ? docsIndexRes.contents[0].text : ''
+      assert.ok(!docsIndexText.includes(rootDir), 'barosage://docs/index must not leak host rootDir')
       const docsIndex = JSON.parse(docsIndexText) as { count: number; docs: Array<{ relativePath: string }> }
       assert.equal(docsIndex.count, 2)
       assert.ok(docsIndex.docs.some(d => d.relativePath === 'generated/TOOLS.md'))
@@ -194,6 +196,7 @@ describe('MCP server & HTTP transport integration', () => {
 
       const badRead = await client.callTool({ name: 'read_file', arguments: { path: 'docs:../Barotrauma/missing.cs' } })
       assert.equal(badRead.isError, true)
+      assert.ok(!(badRead.content as Array<{ text: string }>)[0].text.includes(rootDir), 'traversal error must not leak host rootDir')
     } finally {
       await client.close()
       await server.close()
@@ -209,11 +212,15 @@ describe('MCP server & HTTP transport integration', () => {
     try {
       const dbErr = await client.callTool({ name: 'search_lua_hooks', arguments: { query: 'item' } })
       assert.equal(dbErr.isError, true)
-      assert.match((dbErr.content as Array<{ text: string }>)[0].text, /npm run refresh/)
+      const dbErrText = (dbErr.content as Array<{ text: string }>)[0].text
+      assert.match(dbErrText, /npm run refresh/)
+      assert.ok(!dbErrText.includes(rootDir), 'missing DB error must not leak host rootDir')
 
       const statusTool = await client.callTool({ name: 'get_index_status', arguments: {} })
       assert.equal(Boolean(statusTool.isError), false)
-      assert.match((statusTool.content as Array<{ text: string }>)[0].text, /MISSING/)
+      const statusToolText = (statusTool.content as Array<{ text: string }>)[0].text
+      assert.match(statusToolText, /MISSING/)
+      assert.ok(!statusToolText.includes(rootDir), 'get_index_status must not leak host rootDir')
     } finally {
       await client.close()
       await server.close()
@@ -231,7 +238,10 @@ describe('MCP server & HTTP transport integration', () => {
 
       const healthRes = await fetch(`${base}/health`)
       assert.equal(healthRes.status, 200)
-      const healthBody = (await healthRes.json()) as { status: string; service: string; index: { overallStatus: string } }
+      const healthRaw = await healthRes.text()
+      assert.ok(!healthRaw.includes(rootDir), '/health must not leak host rootDir')
+      assert.ok(!healthRaw.includes(rootDir.replaceAll('\\', '\\\\')), '/health JSON must not leak escaped host rootDir')
+      const healthBody = JSON.parse(healthRaw) as { status: string; service: string; index: { overallStatus: string } }
       assert.equal(healthBody.status, 'ok')
       assert.equal(healthBody.service, 'barosage')
       assert.equal(healthBody.index.overallStatus, 'missing')

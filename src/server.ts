@@ -27,6 +27,7 @@ import { searchXmlDefsImpl, searchXmlDefsInputSchema } from './tools/search-xml-
 import { searchXmlSchemaImpl, searchXmlSchemaInputSchema } from './tools/search-xml-schema.ts'
 import { errorResponse, type McpToolResponse } from './utils/mcp-response.ts'
 import { MultiRootSandbox } from './utils/path-sandbox.ts'
+import { sanitizeText, toSafeDisplayPath } from './utils/sanitize.ts'
 
 export const SERVER_NAME = 'barosage'
 export const SERVER_VERSION = '0.1.0'
@@ -111,9 +112,10 @@ function toCallToolResult(res: McpToolResponse): { content: McpToolResponse['con
   return res.isError ? { content: res.content, isError: true } : { content: res.content }
 }
 
-function missingDbResponse(dbPath: string): McpToolResponse {
+function missingDbResponse(config: BaroSageConfig): McpToolResponse {
+  const safeDbPath = toSafeDisplayPath(config.dbPath, config.projectRoot, 'data/index.db')
   return errorResponse(
-    `Index database not found at "${dbPath}". Run \`npm run refresh\` (or \`npm run index && npm run docs:update\`) to build it first.`,
+    `Index database not found at "${safeDbPath}". Run \`npm run refresh\` (or \`npm run index && npm run docs:update\`) to build it first.`,
   )
 }
 
@@ -144,9 +146,20 @@ export function createServer(ctx: BaroSageServerContext = {}): McpServer {
 
   const runDbTool = (fn: (db: DatabaseSync) => McpToolResponse): McpToolResponse => {
     try {
-      return withReadonlyDb(db => (db ? fn(db) : missingDbResponse(config.dbPath)))
+      return withReadonlyDb(db => (db ? fn(db) : missingDbResponse(config)))
     } catch (error) {
-      return errorResponse(error instanceof Error ? error.message : String(error))
+      const sensitiveRoots = [
+        { path: config.projectRoot, label: '<project>' },
+        { path: config.barotraumaRepoDir, label: 'barotrauma:' },
+        { path: config.luacsRepoDir, label: 'luacs:' },
+        ...(config.barotraumaContentDir
+          ? [{ path: config.barotraumaContentDir, label: 'content:' }]
+          : []),
+        { path: config.docsDir, label: 'docs:' },
+      ]
+      return errorResponse(
+        sanitizeText(error instanceof Error ? error.message : String(error), sensitiveRoots),
+      )
     }
   }
 
@@ -325,12 +338,15 @@ export function createServer(ctx: BaroSageServerContext = {}): McpServer {
     async uri => {
       const docsRoot = sandbox.getRoot('docs')
       const docs = docsRoot ? listMarkdownDocs(docsRoot) : []
+      const safeDocsDir = docsRoot
+        ? toSafeDisplayPath(config.docsDir, config.projectRoot, 'docs')
+        : null
       return {
         contents: [
           {
             uri: uri.href,
             mimeType: 'application/json',
-            text: JSON.stringify({ docsDir: docsRoot, count: docs.length, docs }, null, 2),
+            text: JSON.stringify({ docsDir: safeDocsDir, count: docs.length, docs }, null, 2),
           },
         ],
       }

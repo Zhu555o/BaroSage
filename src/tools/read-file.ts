@@ -4,6 +4,7 @@ import * as z from 'zod/v4'
 import type { SandboxRootName } from '../types.ts'
 import { errorResponse, textResponse, type McpToolResponse } from '../utils/mcp-response.ts'
 import type { MultiRootSandbox } from '../utils/path-sandbox.ts'
+import { sanitizeText } from '../utils/sanitize.ts'
 
 export const readFileInputSchema = z.object({
   path: z
@@ -48,11 +49,18 @@ export function readFileImpl(
   const lineCount = Math.min(2000, Math.max(1, args.line_count ?? 200))
   const defaultRoot: SandboxRootName | undefined = args.repo
 
+  const sensitiveRoots = sandbox.listRoots().map(name => ({
+    path: sandbox.getRoot(name) ?? undefined,
+    label: `${name}:`,
+  }))
+
   let resolved
   try {
     resolved = sandbox.resolveScoped(args.path, defaultRoot)
   } catch (error) {
-    return errorResponse(error instanceof Error ? error.message : String(error))
+    return errorResponse(
+      sanitizeText(error instanceof Error ? error.message : String(error), sensitiveRoots),
+    )
   }
 
   if (!existsSync(resolved.fullPath)) {
@@ -64,7 +72,7 @@ export function readFileImpl(
     stat = statSync(resolved.fullPath)
   } catch (error) {
     return errorResponse(
-      `Unable to stat "${resolved.root}:${resolved.relativePath}": ${error instanceof Error ? error.message : String(error)}`,
+      `Unable to stat "${resolved.root}:${resolved.relativePath}": ${sanitizeText(error instanceof Error ? error.message : String(error), sensitiveRoots)}`,
     )
   }
 
@@ -79,7 +87,7 @@ export function readFileImpl(
     rawBuffer = readFileSync(resolved.fullPath)
   } catch (error) {
     return errorResponse(
-      `Unable to read "${resolved.root}:${resolved.relativePath}": ${error instanceof Error ? error.message : String(error)}`,
+      `Unable to read "${resolved.root}:${resolved.relativePath}": ${sanitizeText(error instanceof Error ? error.message : String(error), sensitiveRoots)}`,
     )
   }
 

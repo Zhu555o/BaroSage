@@ -4,6 +4,7 @@ import { dirname } from 'node:path'
 import { loadConfig, type BaroSageConfig } from '../config.ts'
 import type { RepoName, SourceRepoManifest, SourcesManifest } from '../types.ts'
 import { collectSourcesManifest } from '../utils/git-info.ts'
+import { sanitizeText } from '../utils/sanitize.ts'
 
 export interface SyncSourcesOptions {
   pull?: boolean
@@ -47,16 +48,21 @@ function isWorkingTreeClean(repoDir: string): boolean | null {
 function pullRepoFastForward(
   name: RepoName,
   repoDir: string,
+  config: BaroSageConfig,
   warnings: string[],
 ): string | null {
+  const roots = [
+    { path: repoDir, label: `${name}` },
+    { path: config.projectRoot, label: '.' },
+  ]
   if (!existsSync(repoDir)) {
-    warnings.push(`[${name}] Directory not found: ${repoDir} (skipped pull)`)
+    warnings.push(`[${name}] Directory not found (skipped pull)`)
     return null
   }
 
   const clean = isWorkingTreeClean(repoDir)
   if (clean === null) {
-    warnings.push(`[${name}] Not a readable git repository: ${repoDir} (skipped pull)`)
+    warnings.push(`[${name}] Not a readable git repository (skipped pull)`)
     return null
   }
   if (!clean) {
@@ -76,10 +82,12 @@ function pullRepoFastForward(
         stdio: ['ignore', 'pipe', 'pipe'],
       },
     )
-    return out.trim() || 'Already up to date.'
+    return sanitizeText(out.trim(), roots) || 'Already up to date.'
   } catch (error) {
-    const msg = error instanceof Error ? error.message.split(/\r?\n/)[0] : String(error)
-    warnings.push(`[${name}] \`git pull --ff-only\` failed (offline or diverged?): ${msg}`)
+    const rawMsg = error instanceof Error ? error.message.split(/\r?\n/)[0] : String(error)
+    warnings.push(
+      `[${name}] \`git pull --ff-only\` failed (offline or diverged?): ${sanitizeText(rawMsg, roots)}`,
+    )
     return null
   }
 }
@@ -129,8 +137,8 @@ export async function syncSources(
   const warnings: string[] = []
 
   if (pull && !checkOnly) {
-    pullRepoFastForward('barotrauma', config.barotraumaRepoDir, warnings)
-    pullRepoFastForward('luacs', config.luacsRepoDir, warnings)
+    pullRepoFastForward('barotrauma', config.barotraumaRepoDir, config, warnings)
+    pullRepoFastForward('luacs', config.luacsRepoDir, config, warnings)
   }
 
   const previousManifest = readPreviousManifest(config.manifestPath)
