@@ -239,6 +239,16 @@ describe('indexers', () => {
       'Items/Tools/Tools.xml',
       '<Items><Item identifier="wrench" name="Wrench" tags="tool" /></Items>',
     )
+    writeFixture(
+      contentDir,
+      'Events/FactionEvents.xml',
+      '<RandomEvents><EventPrefabs><ScriptedEvent identifier="coalitionspecialhire1"><CheckReputationAction /></ScriptedEvent></EventPrefabs></RandomEvents>',
+    )
+    writeFixture(
+      contentDir,
+      'Talents/TalentTrees.xml',
+      '<TalentTrees><TalentTree jobidentifier="captain"><SubTree identifier="captain_primary" /></TalentTree></TalentTrees>',
+    )
 
     const cfg = loadConfig({
       projectRoot: base,
@@ -288,8 +298,14 @@ describe('indexers', () => {
     assert.equal(loc.name, 'English')
     assert.equal(loc.displayName, 'Hello Europa')
 
-    const contentItem = db.prepare("SELECT repo, identifier FROM xml_defs WHERE repo = 'content'").get() as { repo: string; identifier: string }
+    const contentItem = db.prepare("SELECT repo, identifier FROM xml_defs WHERE repo = 'content' AND category = 'Item'").get() as { repo: string; identifier: string }
     assert.equal(contentItem.identifier, 'wrench')
+
+    const scriptedEvent = db.prepare("SELECT category, identifier FROM xml_defs WHERE identifier = 'coalitionspecialhire1'").get() as { category: string; identifier: string } | undefined
+    assert.equal(scriptedEvent?.category, 'ScriptedEvent')
+
+    const talentTree = db.prepare("SELECT category, identifier FROM xml_defs WHERE category = 'TalentTree'").get() as { category: string; identifier: string } | undefined
+    assert.equal(talentTree?.identifier, 'captain')
 
     const malformed = db.prepare("SELECT identifier FROM xml_defs WHERE identifier = 'uncloseditem'").get() as { identifier: string } | undefined
     assert.equal(malformed?.identifier, 'uncloseditem')

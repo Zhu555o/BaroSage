@@ -10,8 +10,8 @@ function escapeRegExp(value: string): string {
 }
 
 /**
- * Strips embedded credentials (`username`/`password`) from HTTP(S)/SSH/Git remote URLs
- * while keeping standard SCP-style `git@host:org/repo` syntax intact.
+ * Strips embedded credentials (`username`/`password`) and any trailing `.git` suffix
+ * from HTTP(S)/SSH/Git remote URLs while keeping standard SCP-style `git@host:org/repo` syntax intact.
  */
 export function sanitizeRemoteUrl(url: string): string {
   const trimmed = url.trim()
@@ -26,21 +26,21 @@ export function sanitizeRemoteUrl(url: string): string {
         parsed.password = ''
       }
       const rebuilt = parsed.toString()
-      return !trimmed.endsWith('/') && rebuilt.endsWith('/')
-        ? rebuilt.slice(0, -1)
-        : rebuilt
+      const withoutSlash =
+        !trimmed.endsWith('/') && rebuilt.endsWith('/') ? rebuilt.slice(0, -1) : rebuilt
+      return withoutSlash.replace(/\.git$/i, '')
     } catch {
       // Fallback for malformed URLs containing embedded credentials.
-      return trimmed.replace(/:\/\/[^/@\s]+@/g, '://[REDACTED]@')
+      return trimmed.replace(/:\/\/[^/@\s]+@/g, '://[REDACTED]@').replace(/\.git$/i, '')
     }
   }
 
   // Handle malformed SCP-style URLs containing `user:pass@host:path` while preserving `git@host:org/repo`.
-  if (/^[^:@/\s]+:[^@/\s]+@[^/\s]+:/.test(trimmed)) {
-    return trimmed.replace(/^([^:@/\s]+):[^@/\s]+@/, '$1@')
-  }
+  const scp = /^[^:@/\s]+:[^@/\s]+@[^/\s]+:/.test(trimmed)
+    ? trimmed.replace(/^([^:@/\s]+):[^@/\s]+@/, '$1@')
+    : trimmed
 
-  return trimmed
+  return scp.replace(/\.git$/i, '')
 }
 
 /**

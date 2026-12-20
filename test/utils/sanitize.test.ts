@@ -4,36 +4,40 @@ import { describe, it } from 'node:test'
 import { sanitizeRemoteUrl, sanitizeText, toSafeDisplayPath } from '../../src/utils/sanitize.ts'
 
 describe('sanitizeRemoteUrl', () => {
-  it('strips username and password from HTTPS and SSH URLs', () => {
+  it('strips username, password, and trailing .git from HTTPS and SSH URLs', () => {
     assert.equal(
       sanitizeRemoteUrl('https://user:secretpass@github.com/org/repo.git'),
-      'https://github.com/org/repo.git',
+      'https://github.com/org/repo',
     )
     assert.equal(
       sanitizeRemoteUrl('https://ghp_exampleToken12345@github.com/org/repo.git'),
-      'https://github.com/org/repo.git',
+      'https://github.com/org/repo',
     )
     assert.equal(
       sanitizeRemoteUrl('ssh://alice:pw@git.example.com:2222/team/proj.git'),
-      'ssh://git.example.com:2222/team/proj.git',
+      'ssh://git.example.com:2222/team/proj',
     )
   })
 
-  it('keeps clean HTTPS URLs and SCP-style git URLs intact', () => {
+  it('normalizes clean HTTPS URLs and SCP-style git URLs without trailing .git', () => {
     assert.equal(
       sanitizeRemoteUrl('https://github.com/FakeFishGames/Barotrauma.git'),
-      'https://github.com/FakeFishGames/Barotrauma.git',
+      'https://github.com/FakeFishGames/Barotrauma',
+    )
+    assert.equal(
+      sanitizeRemoteUrl('https://github.com/FakeFishGames/Barotrauma'),
+      'https://github.com/FakeFishGames/Barotrauma',
     )
     assert.equal(
       sanitizeRemoteUrl('git@github.com:org/repo.git'),
-      'git@github.com:org/repo.git',
+      'git@github.com:org/repo',
     )
   })
 
-  it('strips password from malformed SCP-style URLs', () => {
+  it('strips password and trailing .git from malformed SCP-style URLs', () => {
     assert.equal(
       sanitizeRemoteUrl('user:secretpass@github.com:org/repo.git'),
-      'user@github.com:org/repo.git',
+      'user@github.com:org/repo',
     )
   })
 })

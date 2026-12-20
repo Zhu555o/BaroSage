@@ -89,14 +89,14 @@ export function searchXmlDefsImpl(
   if (query.length === 0) {
     const { clauses, params } = buildFilterClauses(args, '')
     const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : ''
-    const sql = `SELECT id, repo, category, contentType, identifier, name, displayName, variantOf, isOverride, tagsText, filePath, startLine, endLine, summary FROM xml_defs ${where} ORDER BY category, identifier LIMIT ?`
+    const sql = `SELECT id, repo, category, contentType, identifier, name, displayName, variantOf, isOverride, tagsText, filePath, startLine, endLine, summary FROM xml_defs ${where} ORDER BY CASE WHEN LOWER(category) = 'text' OR LOWER(COALESCE(contentType, '')) IN ('text', 'infotexts') THEN 1 ELSE 0 END ASC, category, identifier LIMIT ?`
     rows = db.prepare(sql).all(...params, limit) as unknown as XmlDefSummaryRow[]
   } else {
     const ftsQuery = buildFtsQuery(query)
     if (ftsQuery) {
       const { clauses, params } = buildFilterClauses(args, 'x.')
       clauses.unshift('xml_defs_fts MATCH ?')
-      const sql = `SELECT x.id, x.repo, x.category, x.contentType, x.identifier, x.name, x.displayName, x.variantOf, x.isOverride, x.tagsText, x.filePath, x.startLine, x.endLine, x.summary FROM xml_defs x JOIN xml_defs_fts f ON x.id = f.rowid WHERE ${clauses.join(' AND ')} ORDER BY bm25(xml_defs_fts), x.identifier LIMIT ?`
+      const sql = `SELECT x.id, x.repo, x.category, x.contentType, x.identifier, x.name, x.displayName, x.variantOf, x.isOverride, x.tagsText, x.filePath, x.startLine, x.endLine, x.summary FROM xml_defs x JOIN xml_defs_fts f ON x.id = f.rowid WHERE ${clauses.join(' AND ')} ORDER BY CASE WHEN LOWER(x.category) = 'text' OR LOWER(COALESCE(x.contentType, '')) IN ('text', 'infotexts') THEN 1 ELSE 0 END ASC, bm25(xml_defs_fts), x.identifier LIMIT ?`
       try {
         rows = db.prepare(sql).all(ftsQuery, ...params, limit) as unknown as XmlDefSummaryRow[]
       } catch {
@@ -111,7 +111,7 @@ export function searchXmlDefsImpl(
       clauses.unshift(
         `(identifier LIKE ? ESCAPE '\\' OR name LIKE ? ESCAPE '\\' OR displayName LIKE ? ESCAPE '\\' OR category LIKE ? ESCAPE '\\' OR tagsText LIKE ? ESCAPE '\\' OR summary LIKE ? ESCAPE '\\')`,
       )
-      const sql = `SELECT id, repo, category, contentType, identifier, name, displayName, variantOf, isOverride, tagsText, filePath, startLine, endLine, summary FROM xml_defs WHERE ${clauses.join(' AND ')} ORDER BY CASE WHEN LOWER(identifier) = LOWER(?) THEN 0 ELSE 1 END, identifier LIMIT ?`
+      const sql = `SELECT id, repo, category, contentType, identifier, name, displayName, variantOf, isOverride, tagsText, filePath, startLine, endLine, summary FROM xml_defs WHERE ${clauses.join(' AND ')} ORDER BY CASE WHEN LOWER(category) = 'text' OR LOWER(COALESCE(contentType, '')) IN ('text', 'infotexts') THEN 1 ELSE 0 END ASC, CASE WHEN LOWER(identifier) = LOWER(?) THEN 0 ELSE 1 END, identifier LIMIT ?`
       rows = db
         .prepare(sql)
         .all(pattern, pattern, pattern, pattern, pattern, pattern, ...params, query, limit) as unknown as XmlDefSummaryRow[]

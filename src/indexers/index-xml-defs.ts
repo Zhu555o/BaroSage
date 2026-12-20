@@ -57,6 +57,7 @@ const PLURAL_WRAPPER_TAGS = new Set([
   'ballastflora',
   'levelobjects',
   'events',
+  'eventprefabs',
   'randomevents',
   'eventsets',
   'itemextensions',
@@ -475,6 +476,7 @@ function determineIdentifier(node: XmlNode, category: string, fileStem: string):
     if (node.attrs.speciesname?.trim()) return node.attrs.speciesname.trim()
   }
   if (node.attrs.speciesname?.trim()) return node.attrs.speciesname.trim()
+  if (node.attrs.jobidentifier?.trim()) return node.attrs.jobidentifier.trim()
   if (node.attrs.id?.trim()) return node.attrs.id.trim()
   if (node.attrs.name?.trim()) return node.attrs.name.trim()
   if (node.attrs.language?.trim()) return node.attrs.language.trim()

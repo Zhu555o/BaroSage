@@ -283,6 +283,11 @@ describe('MCP tool implementations', () => {
       'barotrauma', 'Items', 'Item', 'orphan_item', 'Orphan', null, 'missing_parent',
       0, '[]', '', 'orphan.xml', 1, 1, '<Item identifier="orphan_item" variantof="missing_parent" />', null, '[]',
     )
+    insertDef.run(
+      'content', 'Text', 'infotexts', 'welder', 'welder', 'Welder Localization', null,
+      0, '["english"]', 'english', 'Texts/English.xml', 1, 1,
+      '<entityname.welder>Welder</entityname.welder>', 'welder localization string', '[]',
+    )
 
     const insertHook = db.prepare(`
       INSERT INTO lua_hooks (
@@ -520,6 +525,14 @@ describe('MCP tool implementations', () => {
     const fallback = searchXmlDefsImpl(db, config, { query: 'dv_weld' })
     assert.match(getText(fallback), /LIKE fallback/)
     assert.match(getText(fallback), /adv_welder/)
+
+    const ranked = getText(searchXmlDefsImpl(db, config, { query: 'welder' }))
+    const itemIdx = ranked.indexOf('base_welder')
+    const textIdx = ranked.indexOf('Welder Localization')
+    assert.ok(itemIdx !== -1 && textIdx !== -1 && itemIdx < textIdx, 'non-Text gameplay defs must rank ahead of Text localization entries')
+
+    const textOnly = getText(searchXmlDefsImpl(db, config, { query: 'welder', content_type: 'Text' }))
+    assert.match(textOnly, /Welder Localization/)
   })
 
   it('getXmlDefImpl returns verbatim XML, resolves recursive variantOf chains, and guards cycles', () => {
@@ -614,7 +627,7 @@ describe('MCP tool implementations', () => {
     const live = getIndexStatusImpl(db, config)
     assert.match(getText(live), /csharp_symbols:\s+7/)
     assert.match(getText(live), /xml_serialize_props:\s+3/)
-    assert.match(getText(live), /xml_defs:\s+6/)
+    assert.match(getText(live), /xml_defs:\s+7/)
     assert.match(getText(live), /lua_hooks:\s+4/)
     assert.match(getText(live), /lua_globals:\s+2/)
     assert.match(getText(live), /harmony_patches:\s+2/)
