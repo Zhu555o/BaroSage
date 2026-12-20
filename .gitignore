@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+*.log
+data/index.db
+data/index.db-*
+data/index.db.tmp
+data/index.db.tmp-*

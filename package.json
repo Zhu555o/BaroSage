@@ -1,0 +1,35 @@
+{
+  "name": "barosage",
+  "version": "0.1.0",
+  "description": "MCP server for searching and cross-referencing Barotrauma and LuaCsForBarotraumaPlugin source code, XML definitions, Lua hooks, Harmony patches, and auto-updating modding docs.",
+  "type": "module",
+  "license": "MIT",
+  "main": "src/stdio.ts",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node src/stdio.ts",
+    "start:http": "node src/http.ts",
+    "sync": "node src/scripts/sync-sources.ts",
+    "sync:check": "node src/scripts/sync-sources.ts --check",
+    "index": "node src/scripts/build-index.ts",
+    "docs:update": "node src/scripts/generate-docs.ts",
+    "docs:check": "node src/scripts/generate-docs.ts --check",
+    "refresh": "node src/scripts/refresh.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "build": "npm run typecheck && npm run index && npm run docs:update"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/node": "^2.0.0",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "fast-xml-parser": "^5.12.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.0.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0"
+  }
+}
