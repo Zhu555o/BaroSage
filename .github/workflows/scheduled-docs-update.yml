@@ -1,0 +1,81 @@
+name: Scheduled Docs Update
+
+on:
+  schedule:
+    # Weekly on Monday at 04:00 UTC
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh-docs:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout BaroSage
+        uses: actions/checkout@v4
+        with:
+          path: BaroSage
+
+      - name: Checkout Barotrauma (shallow)
+        uses: actions/checkout@v4
+        with:
+          repository: FakeFishGames/Barotrauma
+          path: Barotrauma
+          fetch-depth: 1
+
+      - name: Checkout LuaCsForBarotraumaPlugin (shallow, no submodules)
+        uses: actions/checkout@v4
+        with:
+          repository: Luatrauma/LuaCsForBarotraumaPlugin
+          path: LuaCsForBarotraumaPlugin
+          fetch-depth: 1
+          submodules: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: BaroSage/package-lock.json
+
+      - name: Install dependencies
+        working-directory: BaroSage
+        run: npm ci
+
+      - name: Sync, index, and regenerate docs
+        working-directory: BaroSage
+        env:
+          BAROTRAUMA_REPO_DIR: ../Barotrauma
+          LUACS_REPO_DIR: ../LuaCsForBarotraumaPlugin
+        run: npm run refresh
+
+      - name: Check for generated changes
+        id: diff
+        working-directory: BaroSage
+        run: |
+          if git status --porcelain docs/generated README.md data/sources-manifest.json data/history.json | grep -q .; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open Pull Request if docs updated
+        if: steps.diff.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          path: BaroSage
+          branch: bot/docs-refresh
+          commit-message: 'docs: refresh generated catalogs from upstream Barotrauma & LuaCs'
+          title: 'docs: refresh generated BaroSage catalogs'
+          body: |
+            Automated weekly refresh from upstream `FakeFishGames/Barotrauma` and `Luatrauma/LuaCsForBarotraumaPlugin`.
+            Review `docs/generated/INDEX_REPORT.md` for snapshot count deltas.
+          add-paths: |
+            docs/generated
+            README.md
+            data/sources-manifest.json
+            data/history.json
