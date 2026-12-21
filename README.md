@@ -15,7 +15,7 @@ Inspired by [RimSage](https://github.com/realloon/RimSage), BaroSage replaces Bu
 | Metric | Current Snapshot |
 | --- | --- |
 | Barotrauma | `0ff1b799` (v1.15.40.0) |
-| LuaCsForBarotraumaPlugin | `0be8b9e8` (game v1.15.4.0, mod v1.0.0) |
+| LuaCsForBarotraumaPlugin | `b424de54` (game v1.15.4.0, mod v1.0.0) |
 | Vanilla `Content/` XML | optional (`BAROTRAUMA_CONTENT_DIR` unset) |
 | Indexed Totals | 3,265 C# types · 2,618 `[Serialize]` props · 70 XML defs · 71 Lua hooks · 441 Lua bindings · 78 Harmony patches · 326 commands |
 <!-- AUTO-GENERATED:END:STATUS -->

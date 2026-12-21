@@ -15,7 +15,7 @@ BaroSage 是一个基于本地 **Node.js** 运行的 **MCP（模型上下文协�
 | 指标 | 当前快照 |
 | --- | --- |
 | Barotrauma | `0ff1b799`（v1.15.40.0） |
-| LuaCsForBarotraumaPlugin | `0be8b9e8`（游戏 v1.15.4.0，模组 v1.0.0） |
+| LuaCsForBarotraumaPlugin | `b424de54`（游戏 v1.15.4.0，模组 v1.0.0） |
 | 原版 `Content/` XML | 可选（未配置 `BAROTRAUMA_CONTENT_DIR`） |
 | 索引总量 | 3,265 个 C# 类型 · 2,618 个 `[Serialize]` 属性 · 70 个 XML 定义 · 71 个 Lua 钩子 · 441 个 Lua 绑定 · 78 个 Harmony 补丁 · 326 条命令 |
 <!-- AUTO-GENERATED:END:STATUS -->

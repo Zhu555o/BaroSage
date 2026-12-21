@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-20T12:07:01.234Z",
+  "generatedAt": "2026-12-21T11:41:26.319Z",
   "repos": {
     "barotrauma": {
       "name": "barotrauma",
@@ -20,9 +20,9 @@
       "exists": true,
       "remoteUrl": "https://github.com/Luatrauma/LuaCsForBarotraumaPlugin",
       "branch": "master",
-      "commit": "0be8b9e82da911967ca699f984a18cad984cf3a0",
-      "commitDate": "2026-12-16T11:36:52-03:00",
-      "commitSubject": "Fix borked character create harmony patch",
+      "commit": "b424de54756463686f0c87863cf16b6061019575",
+      "commitDate": "2026-12-20T16:28:30-03:00",
+      "commitSubject": "Fix AssignOnClientRequestExecute being internal",
       "gameVersion": "1.15.4.0",
       "modVersion": "1.0.0"
     },

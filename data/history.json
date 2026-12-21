@@ -15,5 +15,22 @@
       "consoleCommands": 326
     },
     "recordedAt": "2026-12-20T12:07:01.234Z"
+  },
+  {
+    "barotraumaCommit": "0ff1b79907df375b6edfc053d06435dc9f06eb4d",
+    "barotraumaVersion": "1.15.40.0",
+    "luacsCommit": "b424de54756463686f0c87863cf16b6061019575",
+    "luacsGameVersion": "1.15.4.0",
+    "contentConfigured": false,
+    "stats": {
+      "csharpSymbols": 3265,
+      "xmlSerializeProps": 2618,
+      "xmlDefs": 70,
+      "luaHooks": 71,
+      "luaGlobals": 441,
+      "harmonyPatches": 78,
+      "consoleCommands": 326
+    },
+    "recordedAt": "2026-12-21T11:41:26.319Z"
   }
 ]
