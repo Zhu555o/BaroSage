@@ -144,4 +144,4 @@ See [`docs/UPDATING.md`](./docs/UPDATING.md) for Windows Task Scheduler automati
 
 ## License
 
-Licensed under the original [MIT License](./LICENSE) of [RimSage](https://github.com/realloon/RimSage) (`Copyright (c) 2026 Vortex`).
+Licensed under the [MIT License](./LICENSE) (`Copyright (c) 2026 Zhu555o`).

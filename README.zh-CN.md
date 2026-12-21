@@ -144,4 +144,4 @@ npm run refresh -- --pull # 完整流程：上游拉取 -> 重建索引 -> 更�
 
 ## 许可证
 
-基于 [RimSage](https://github.com/realloon/RimSage) 的原始 [MIT 许可证](./LICENSE)（`Copyright (c) 2026 Vortex`）发布。
+基于 [MIT 许可证](./LICENSE)（`Copyright (c) 2026 Zhu555o`）发布。
