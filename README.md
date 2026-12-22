@@ -141,7 +141,7 @@ npm run refresh           # sync -> index -> docs:update
 npm run refresh -- --pull # Full upstream pull + rebuild + docs update
 ```
 
-See [`docs/UPDATING.md`](./docs/UPDATING.md) for Windows Task Scheduler automation, GitHub Actions scheduled PRs, and troubleshooting, and [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) for design details.
+See [`docs/HANDOVER.md`](./docs/HANDOVER.md) for maintainer handover notes, [`docs/UPDATING.md`](./docs/UPDATING.md) for Windows Task Scheduler automation, GitHub Actions scheduled PRs, and troubleshooting, and [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) for design details.
 
 ## Acknowledgements
 

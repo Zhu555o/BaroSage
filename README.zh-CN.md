@@ -141,7 +141,7 @@ npm run refresh           # 依次执行 sync -> index -> docs:update
 npm run refresh -- --pull # 完整流程：上游拉取 -> 重建索引 -> 更新文档
 ```
 
-关于 Windows 任务计划定时更新、GitHub Actions 每周自动 PR 以及常见问题排查，请参阅 [`docs/UPDATING.md`](./docs/UPDATING.md)；架构细节请参阅 [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)。
+关于项目交接与维护要点请参阅 [`docs/HANDOVER.zh-CN.md`](./docs/HANDOVER.zh-CN.md)；关于 Windows 任务计划定时更新、GitHub Actions 每周自动 PR 以及常见问题排查，请参阅 [`docs/UPDATING.md`](./docs/UPDATING.md)；架构细节请参阅 [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)。
 
 ## 致谢
 
