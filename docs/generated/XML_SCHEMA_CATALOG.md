@@ -1,7 +1,7 @@
 # Barotrauma XML `[Serialize]` Schema Catalog
 
 > Auto-generated from `data/index.db` by `npm run docs:update`. Do not edit manually.
-> **Barotrauma:** `0ff1b799` (v1.15.40.0) · **LuaCs:** `0be8b9e8` (game v1.15.4.0, mod v1.0.0) · **Vanilla Content XML:** not configured
+> **Barotrauma:** `0ff1b799` (v1.15.40.0) · **LuaCs:** `0be8b9e8` (game v1.15.4.0, mod v1.0.0) · **BaroModDoc:** `393fa727` · **BaseBaroPlugin:** `19105acb` · **Vanilla Content XML:** not configured
 
 Total indexed properties: **2,618** (**1,790** with official `description:` text).
 

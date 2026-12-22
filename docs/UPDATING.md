@@ -1,6 +1,6 @@
 # Sustainable Updating & Auto-Generated Docs Guide
 
-BaroSage is designed so upstream updates to **Barotrauma**, **LuaCsForBarotraumaPlugin**, or your local vanilla `Content/` folder never leave documentation stale.
+BaroSage is designed so upstream updates to **Barotrauma**, **LuaCsForBarotraumaPlugin**, **BaroModDoc**, **BaseBaroPlugin**, or your local vanilla `Content/` folder never leave documentation stale.
 
 ## Source of Truth
 
@@ -66,4 +66,4 @@ Afterwards, check `git status` and `docs/generated/INDEX_REPORT.md` to review de
 Two workflows are provided in `.github/workflows/`:
 
 - `ci.yml` — runs `npm ci`, `npm run typecheck`, `npm test`, and verifies docs consistency on push/PR.
-- `scheduled-docs-update.yml` — weekly cron (`workflow_dispatch` enabled) that shallow-clones upstream `Barotrauma` and `LuaCsForBarotraumaPlugin`, runs `npm run refresh`, and opens a PR if `docs/generated/`, `README.md`, `README.zh-CN.md`, `data/sources-manifest.json`, or `data/history.json` changed.
+- `scheduled-docs-update.yml` — weekly cron (`workflow_dispatch` enabled) that shallow-clones upstream `Barotrauma`, `LuaCsForBarotraumaPlugin`, `BaroModDoc`, and `BaseBaroPlugin`, runs `npm run refresh`, and opens a PR if `docs/generated/`, `README.md`, `README.zh-CN.md`, `data/sources-manifest.json`, or `data/history.json` changed.

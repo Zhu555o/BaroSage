@@ -6,11 +6,13 @@ BaroSage is a zero-Bun, Node.js-native MCP server (`>=22.18`, built on `@modelco
 
 ```text
   ../Barotrauma (git) ───────────┐
-  ../LuaCsForBarotraumaPlugin ───┼─► Offline Indexers (atomic .tmp -> data/index.db)
-  BAROTRAUMA_CONTENT_DIR (opt) ──┘      │
-                                        ├─► index-csharp.ts   → csharp_symbols, xml_serialize_props, console_commands
+  ../LuaCsForBarotraumaPlugin ───┤
+  ../BaroModDoc (git) ───────────┼─► Offline Indexers (atomic .tmp -> data/index.db)
+  ../BaseBaroPlugin (git) ───────┤      │
+  BAROTRAUMA_CONTENT_DIR (opt) ──┘      ├─► index-csharp.ts   → csharp_symbols, xml_serialize_props, console_commands
                                         ├─► index-xml-defs.ts → xml_defs
-                                        └─► index-luacs.ts    → lua_hooks, lua_globals, harmony_patches, console_commands
+                                        ├─► index-luacs.ts    → lua_hooks, lua_globals, harmony_patches, console_commands
+                                        └─► index-mod-docs.ts → mod_docs
                                         │
                                         ▼
                                  data/index.db (SQLite + FTS5)
@@ -24,15 +26,15 @@ BaroSage is a zero-Bun, Node.js-native MCP server (`>=22.18`, built on `@modelco
 
 Every indexed artifact carries explicit provenance:
 
-- **`repo`**: `barotrauma` | `luacs` | `content`
-- **`side`** (for C#): `shared`, `client`, `server`, `dlc-shared`, `dlc-client`, `dlc-server`, `corelib`, `plugin-toolbox`, `other`
+- **`repo`**: `barotrauma` | `luacs` | `baromoddoc` | `basebaroplugin` | `content`
+- **`side`** (for C#): `shared`, `client`, `server`, `dlc-shared`, `dlc-client`, `dlc-server`, `corelib`, `plugin-toolbox`, `BasePluginShared`, `BasePluginClient`, `BasePluginServer`, `BasePluginToolbox`, `other`
 - **`realm`**: `shared` | `client` | `server` — derived from project directory AND active `#if CLIENT` / `#if SERVER` / `#else` preprocessor directives inside shared source files.
 - **Line numbers**: standardized to **1-based inclusive** across every table and tool output.
-- **Vendored exclusion**: Barotrauma's third-party `Libraries/` are excluded from C# indexing (keeping `Libraries/BarotraumaLibs/BarotraumaCore`), and LuaCs's uninitialized `Libraries/moonsharp` submodule is skipped automatically.
+- **Vendored exclusion**: Barotrauma's third-party `Libraries/` are excluded from C# indexing (keeping `Libraries/BarotraumaLibs/BarotraumaCore`), LuaCs's uninitialized `Libraries/moonsharp` submodule is skipped automatically, and `BaroModDoc/BaroAutoDoc/` (Roslyn doc generator) is exposed only via the `baromoddoc:` sandbox root rather than `csharp_symbols`.
 
 ## SQLite + FTS5 Schema (`src/db/schema.ts`)
 
-`data/index.db` contains 8 tables and 7 external-content FTS5 virtual tables (`tokenize = 'unicode61 tokenchars ''_'''`):
+`data/index.db` contains 9 tables and 8 external-content FTS5 virtual tables (`tokenize = 'unicode61 tokenchars ''_'''`):
 
 | Base Table | FTS5 Table | Purpose |
 | --- | --- | --- |
@@ -44,6 +46,7 @@ Every indexed artifact carries explicit provenance:
 | `lua_globals` | `lua_globals_fts` | `LibShared`/`LibClient`/`LibServer`, `SetupEnvironment()`, `DefaultLuaRegistrar`, restrictions, descriptors |
 | `harmony_patches` | `harmony_patches_fts` | `[HarmonyPatch]` attrs, nested `TargetMethod()` classes, and manual `harmony.Patch` calls linked to emitted hooks |
 | `console_commands` | `console_commands_fts` | Barotrauma `DebugConsole` commands and LuaCs `RegisterCommand` registrations |
+| `mod_docs` | `mod_docs_fts` | Official `BaroModDoc/docs/**/*.md` guides, `ItemComponents`, `EventActions`, `ContentTypes`, and `Plugins/Services` API pages |
 
 ### Atomic Rebuilds
 
@@ -66,10 +69,10 @@ Unlike RimSage's naive brace counter (which assumes comment-free decompiled C#),
 
 ## Security (`src/utils/path-sandbox.ts`)
 
-`MultiRootSandbox` confines all file/directory reads to configured named roots (`barotrauma`, `luacs`, `content`, `docs`):
+`MultiRootSandbox` confines all file/directory reads to configured named roots (`barotrauma`, `luacs`, `baromoddoc`, `basebaroplugin`, `content`, `docs`):
 
 - Rejects null bytes, OS absolute paths, Windows drive-letter prefixes, and `..` traversal
-- Recognizes scoped paths (`barotrauma:...`, `luacs:...`, `content:...`, `docs:...`) without misreading `C:\...` as a scope
+- Recognizes scoped paths (`barotrauma:...`, `luacs:...`, `baromoddoc:...`, `basebaroplugin:...`, `content:...`, `docs:...`) without misreading `C:\...` as a scope
 - Verifies canonical `realpathSync` (nearest existing ancestor for non-existent paths) to block symlink escapes
 - Performs case-insensitive prefix checks on Windows
 

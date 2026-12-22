@@ -1,6 +1,6 @@
 {
-  "schemaVersion": 1,
-  "generatedAt": "2026-12-20T12:07:01.234Z",
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-22T03:42:18.600Z",
   "repos": {
     "barotrauma": {
       "name": "barotrauma",
@@ -25,6 +25,30 @@
       "commitSubject": "Fix borked character create harmony patch",
       "gameVersion": "1.15.4.0",
       "modVersion": "1.0.0"
+    },
+    "baromoddoc": {
+      "name": "baromoddoc",
+      "path": "../BaroModDoc",
+      "exists": true,
+      "remoteUrl": "https://github.com/Regalis11/BaroModDoc",
+      "branch": "main",
+      "commit": "393fa727890beba522eec0c2caf7aeaecee3461b",
+      "commitDate": "2026-12-11T19:21:32-03:00",
+      "commitSubject": "Fix some item components not being generated",
+      "gameVersion": null,
+      "modVersion": null
+    },
+    "basebaroplugin": {
+      "name": "basebaroplugin",
+      "path": "../BaseBaroPlugin",
+      "exists": true,
+      "remoteUrl": "https://github.com/FakeFishGames/BaseBaroPlugin",
+      "branch": "master",
+      "commit": "19105acb68fdbe623dfaa5ff5daa3c66d476e17b",
+      "commitDate": "2026-11-25T11:37:23-03:00",
+      "commitSubject": "Update readme.md",
+      "gameVersion": null,
+      "modVersion": null
     },
     "content": {
       "name": "content",
