@@ -7,6 +7,7 @@ import { after, before, describe, it } from 'node:test'
 import { loadConfig, type BaroSageConfig } from '../../src/config.ts'
 import { initSchema, openDatabase, rebuildFts, setMeta } from '../../src/db/schema.ts'
 import { getIndexStatusImpl } from '../../src/tools/get-index-status.ts'
+import { getModDocImpl } from '../../src/tools/get-mod-doc.ts'
 import { getXmlDefImpl } from '../../src/tools/get-xml-def.ts'
 import { listDirectoryImpl } from '../../src/tools/list-directory.ts'
 import { readCSharpSymbolImpl } from '../../src/tools/read-csharp-symbol.ts'
@@ -14,6 +15,7 @@ import { readFileImpl } from '../../src/tools/read-file.ts'
 import { searchCSharpSymbolsImpl } from '../../src/tools/search-csharp-symbols.ts'
 import { searchLuaBindingsImpl } from '../../src/tools/search-lua-bindings.ts'
 import { searchLuaHooksImpl } from '../../src/tools/search-lua-hooks.ts'
+import { searchModDocsImpl } from '../../src/tools/search-mod-docs.ts'
 import { searchSourceImpl } from '../../src/tools/search-source.ts'
 import { searchXmlDefsImpl } from '../../src/tools/search-xml-defs.ts'
 import { searchXmlSchemaImpl } from '../../src/tools/search-xml-schema.ts'
@@ -33,6 +35,8 @@ describe('MCP tool implementations', () => {
   let rootDir: string
   let btDir: string
   let luacsDir: string
+  let modDocDir: string
+  let basePluginDir: string
   let contentDir: string
   let docsDir: string
   let dataDir: string
@@ -46,12 +50,16 @@ describe('MCP tool implementations', () => {
     rootDir = mkdtempSync(join(tmpdir(), 'barosage-tools-test-'))
     btDir = join(rootDir, 'Barotrauma')
     luacsDir = join(rootDir, 'LuaCs')
+    modDocDir = join(rootDir, 'BaroModDoc')
+    basePluginDir = join(rootDir, 'BaseBaroPlugin')
     contentDir = join(rootDir, 'Content')
     docsDir = join(rootDir, 'docs')
     dataDir = join(rootDir, 'data')
 
     mkdirSync(btDir, { recursive: true })
     mkdirSync(luacsDir, { recursive: true })
+    mkdirSync(modDocDir, { recursive: true })
+    mkdirSync(basePluginDir, { recursive: true })
     mkdirSync(contentDir, { recursive: true })
     mkdirSync(docsDir, { recursive: true })
     mkdirSync(dataDir, { recursive: true })
@@ -123,6 +131,8 @@ describe('MCP tool implementations', () => {
 
     writeFixture(luacsDir, 'SharedProject/SharedSource/Events.cs', 'public class Events { /* CASE_Token_Luacs */ }\n')
     writeFixture(luacsDir, 'Libraries/moonsharp/Interp.cs', 'public class Interp { /* UNIQUE_MARKER_MOONSHARP */ }\n')
+    writeFixture(modDocDir, 'docs/ItemComponents/Reactor.md', '# Reactor\nOfficial nuclear reactor reference.\n')
+    writeFixture(basePluginDir, 'SharedProject/SharedSource/Plugin.cs', 'namespace ExampleMod { public partial class Plugin { /* BASE_PLUGIN_MARKER */ } }\n')
     writeFixture(contentDir, 'Items/tools.xml', '<Items><Item identifier="weldingtool" /></Items>\n')
     writeFixture(docsDir, 'ARCHITECTURE.md', '# Architecture\nDetails here.\n')
     writeFixture(docsDir, 'generated/TOOLS.md', '# Tools\nGenerated catalog.\n')
@@ -139,6 +149,8 @@ describe('MCP tool implementations', () => {
       projectRoot: rootDir,
       barotraumaRepoDir: btDir,
       luacsRepoDir: luacsDir,
+      baroModDocRepoDir: modDocDir,
+      baseBaroPluginRepoDir: basePluginDir,
       barotraumaContentDir: contentDir,
       dataDir,
       docsDir,
@@ -148,6 +160,8 @@ describe('MCP tool implementations', () => {
       projectRoot: rootDir,
       barotraumaRepoDir: btDir,
       luacsRepoDir: luacsDir,
+      baroModDocRepoDir: modDocDir,
+      baseBaroPluginRepoDir: basePluginDir,
       barotraumaContentDir: null,
       dataDir,
       docsDir,
@@ -156,6 +170,8 @@ describe('MCP tool implementations', () => {
     sandbox = new MultiRootSandbox({
       barotrauma: btDir,
       luacs: luacsDir,
+      baromoddoc: modDocDir,
+      basebaroplugin: basePluginDir,
       content: contentDir,
       docs: docsDir,
     })
@@ -163,17 +179,21 @@ describe('MCP tool implementations', () => {
     sandboxNoContent = new MultiRootSandbox({
       barotrauma: btDir,
       luacs: luacsDir,
+      baromoddoc: modDocDir,
+      basebaroplugin: basePluginDir,
       docs: docsDir,
     })
 
     db = openDatabase(':memory:')
     initSchema(db)
-    setMeta(db, 'schema_version', '1')
+    setMeta(db, 'schema_version', '2')
     setMeta(db, 'indexed_at', '2026-12-20T12:00:00.000Z')
     setMeta(db, 'barotrauma_commit', '11111111aaaa')
     setMeta(db, 'barotrauma_version', '1.15.40.0')
     setMeta(db, 'luacs_commit', '22222222bbbb')
     setMeta(db, 'luacs_game_version', '1.15.4.0')
+    setMeta(db, 'baromoddoc_commit', '33333333cccc')
+    setMeta(db, 'basebaroplugin_commit', '44444444dddd')
     setMeta(db, 'content_configured', 'true')
 
     const insertSym = db.prepare(`
@@ -224,6 +244,12 @@ describe('MCP tool implementations', () => {
       'Barotrauma.LuaCs.LuaGame', 'class',
       'SharedProject/SharedSource/Events.cs', 1, 1, 0,
       '[]', '[]', 'Lua Game helper.', '[]', 'SendMessage',
+    )
+    insertSym.run(
+      'basebaroplugin', 'BasePluginShared', 'BasePluginShared', 'shared', 'ExampleMod', 'Plugin',
+      'ExampleMod.Plugin', 'class',
+      'SharedProject/SharedSource/Plugin.cs', 1, 1, 1,
+      '["IBarotraumaPlugin"]', '[]', 'Template plugin entrypoint.', '[]', 'Init Dispose',
     )
 
     const insertProp = db.prepare(`
@@ -352,6 +378,31 @@ describe('MCP tool implementations', () => {
     insertCmd.run('barotrauma', 'spawnitem', 'server', 'spawnitem <id>', 'Spawns an item', 'DebugConsole.cs', 100)
     insertCmd.run('luacs', 'cl_reloadlua', 'client', 'cl_reloadlua', 'Reloads Lua scripts', 'Commands.cs', 44)
 
+    const insertModDoc = db.prepare(`
+      INSERT INTO mod_docs (repo, docPath, title, category, headingsText, linksJson, summary, content)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    insertModDoc.run(
+      'baromoddoc',
+      'ItemComponents/Reactor.md',
+      'Reactor',
+      'ItemComponents',
+      '# Reactor\n## Attributes\n## Example XML',
+      '["ItemComponents/Powered.md","ItemComponents/ItemComponent.md"]',
+      'Controls submarine nuclear fission power output.',
+      '# Reactor\n\nControls submarine nuclear fission power output.\n\n## Attributes\n- meltdown delay\n\n## Example XML\n<Reactor maxpoweroutput="5000" />',
+    )
+    insertModDoc.run(
+      'baromoddoc',
+      'Plugins/Services/IBarotraumaPlugin.md',
+      'IBarotraumaPlugin',
+      'Plugins/Services',
+      '# IBarotraumaPlugin\n## Methods',
+      '["Plugins/GettingStarted.md"]',
+      'Core lifecycle interface for native C# Barotrauma plugins.',
+      '# IBarotraumaPlugin\n\nCore lifecycle interface for native C# Barotrauma plugins.\n\n## Methods\n- Init()\n- Dispose()\n- OnContentLoaded()',
+    )
+
     rebuildFts(db)
   })
 
@@ -413,6 +464,18 @@ describe('MCP tool implementations', () => {
       max_lines: 4,
     })
     assert.match(getText(truncated), /\[TRUNCATED\]/)
+
+    const basePluginHit = await searchSourceImpl(config, sandbox, {
+      query: 'BASE_PLUGIN_MARKER',
+      repo: 'basebaroplugin',
+    })
+    assert.match(getText(basePluginHit), /Plugin\.cs/)
+
+    const modDocHit = await searchSourceImpl(config, sandbox, {
+      query: 'nuclear reactor reference',
+      repo: 'baromoddoc',
+    })
+    assert.match(getText(modDocHit), /Reactor\.md/)
   })
 
   it('readFileImpl reads slices safely and rejects traversal, binary, dirs, and out-of-range starts', () => {
@@ -445,6 +508,8 @@ describe('MCP tool implementations', () => {
     const roots = listDirectoryImpl(sandbox, { path: '' })
     assert.match(getText(roots), /barotrauma:/)
     assert.match(getText(roots), /luacs:/)
+    assert.match(getText(roots), /baromoddoc:/)
+    assert.match(getText(roots), /basebaroplugin:/)
     assert.match(getText(roots), /content:/)
     assert.match(getText(roots), /docs:/)
 
@@ -469,6 +534,9 @@ describe('MCP tool implementations', () => {
 
     const byEmptyFilters = searchCSharpSymbolsImpl(db, { repo: 'luacs', namespace: 'LuaCs', kind: 'class' })
     assert.match(getText(byEmptyFilters), /Barotrauma\.LuaCs\.LuaGame/)
+
+    const basePluginSym = searchCSharpSymbolsImpl(db, { repo: 'basebaroplugin', query: 'Plugin' })
+    assert.match(getText(basePluginSym), /ExampleMod\.Plugin/)
 
     const fallback = searchCSharpSymbolsImpl(db, { query: 'Components.React' })
     assert.match(getText(fallback), /LIKE fallback/)
@@ -625,13 +693,16 @@ describe('MCP tool implementations', () => {
     assert.match(getText(missing), /npm run refresh/)
 
     const live = getIndexStatusImpl(db, config)
-    assert.match(getText(live), /csharp_symbols:\s+7/)
+    assert.match(getText(live), /csharp_symbols:\s+8/)
     assert.match(getText(live), /xml_serialize_props:\s+3/)
     assert.match(getText(live), /xml_defs:\s+7/)
     assert.match(getText(live), /lua_hooks:\s+4/)
     assert.match(getText(live), /lua_globals:\s+2/)
     assert.match(getText(live), /harmony_patches:\s+2/)
     assert.match(getText(live), /console_commands:\s+2/)
+    assert.match(getText(live), /mod_docs:\s+2/)
+    assert.match(getText(live), /baromoddoc \[/)
+    assert.match(getText(live), /basebaroplugin \[/)
     assert.match(getText(live), /content \[OK\]/)
     assert.ok(!getText(missing).includes(rootDir), 'missing status must not leak host rootDir')
     assert.ok(!getText(live).includes(rootDir), 'live status must not leak host rootDir')
@@ -671,5 +742,50 @@ describe('MCP tool implementations', () => {
     assert.equal(res.isError, true)
     assert.ok(!getText(res).includes(rootDir), 'missing repo error must not leak host rootDir')
     assert.match(getText(res), /"barotrauma"/)
+  })
+
+  it('searchModDocsImpl supports FTS5, category filtering, browse mode, and LIKE fallback', () => {
+    const fts = searchModDocsImpl(db, { query: 'Reactor', category: 'ItemComponents' })
+    assert.match(getText(fts), /\[ItemComponents\] Reactor — ItemComponents\/Reactor\.md/)
+    assert.match(getText(fts), /barosage:\/\/moddocs\/ItemComponents\/Reactor\.md/)
+
+    const browse = searchModDocsImpl(db, { category: 'Plugins/Services' })
+    assert.match(getText(browse), /IBarotraumaPlugin/)
+    assert.doesNotMatch(getText(browse), /ItemComponents\/Reactor\.md/)
+
+    const fallback = searchModDocsImpl(db, { query: 'arotraumaPlugi' })
+    assert.match(getText(fallback), /LIKE fallback/)
+    assert.match(getText(fallback), /IBarotraumaPlugin/)
+
+    const snippet = searchModDocsImpl(db, { query: 'maxpoweroutput' })
+    assert.match(getText(snippet), /maxpoweroutput="5000"/)
+
+    const miss = searchModDocsImpl(db, { query: 'nonexistentdocxyz' })
+    assert.match(getText(miss), /No BaroModDoc pages found/)
+  })
+
+  it('getModDocImpl resolves paths, titles, line slices, related links, and missing suggestions', () => {
+    const byNoExt = getModDocImpl(db, { doc_path: 'ItemComponents/Reactor', start_line: 1, line_count: 3 })
+    assert.equal(byNoExt.isError, undefined)
+    assert.match(getText(byNoExt), /Title: Reactor/)
+    assert.match(getText(byNoExt), /URI: barosage:\/\/moddocs\/ItemComponents\/Reactor\.md/)
+    assert.match(getText(byNoExt), /\[TRUNCATED\]/)
+    assert.match(getText(byNoExt), /start_line=4/)
+    assert.match(getText(byNoExt), /barosage:\/\/moddocs\/ItemComponents\/Powered\.md/)
+
+    const byUri = getModDocImpl(db, { doc_path: 'barosage://moddocs/Plugins/Services/IBarotraumaPlugin.md' })
+    assert.equal(byUri.isError, undefined)
+    assert.match(getText(byUri), /OnContentLoaded\(\)/)
+
+    const byTitle = getModDocImpl(db, { doc_path: 'IBarotraumaPlugin' })
+    assert.equal(byTitle.isError, undefined)
+    assert.match(getText(byTitle), /Plugins\/Services\/IBarotraumaPlugin\.md/)
+
+    assert.equal(getModDocImpl(db, { doc_path: 'ItemComponents/Reactor', start_line: 999 }).isError, true)
+    assert.equal(getModDocImpl(db, { doc_path: '   ' }).isError, true)
+
+    const notFound = getModDocImpl(db, { doc_path: 'MissingPageXYZ' })
+    assert.equal(notFound.isError, true)
+    assert.match(getText(notFound), /BaroModDoc page not found/)
   })
 })

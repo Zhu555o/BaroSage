@@ -14,6 +14,8 @@ export interface ResolvedScopedPath extends ScopedPath {
 const KNOWN_ROOTS: readonly SandboxRootName[] = [
   'barotrauma',
   'luacs',
+  'baromoddoc',
+  'basebaroplugin',
   'content',
   'docs',
 ]
@@ -78,6 +80,8 @@ export class MultiRootSandbox {
    * Parses scoped paths like:
    * - `barotrauma:Barotrauma/BarotraumaShared/SharedSource/Items/Item.cs`
    * - `luacs:SharedProject/SharedSource/Plugin.cs`
+   * - `baromoddoc:docs/ItemComponents/Reactor.md`
+   * - `basebaroplugin:SharedProject/SharedSource/Plugin.cs`
    * - `barotrauma/Barotrauma/BarotraumaShared/...`
    * - `content:Items/Tools/tools.xml`
    * - `docs:generated/lua-hooks.md`

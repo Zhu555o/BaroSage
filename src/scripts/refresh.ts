@@ -56,7 +56,8 @@ if (import.meta.main) {
       `${formatCount(stats.luaHooks)} Lua hooks, ` +
       `${formatCount(stats.luaGlobals)} Lua bindings, ` +
       `${formatCount(stats.harmonyPatches)} Harmony patches, ` +
-      `${formatCount(stats.consoleCommands)} console commands`,
+      `${formatCount(stats.consoleCommands)} console commands, ` +
+      `${formatCount(stats.modDocs)} mod docs`,
   )
 
   const docsRes = await generateDocs(config, { check: false })

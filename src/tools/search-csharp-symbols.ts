@@ -10,7 +10,7 @@ export const searchCSharpSymbolsInputSchema = z.object({
     .default('')
     .describe('Search query matching type name, full name, namespace, doc summary, base types, or member names.'),
   repo: z
-    .enum(['barotrauma', 'luacs', 'all'])
+    .enum(['barotrauma', 'luacs', 'basebaroplugin', 'all'])
     .default('all')
     .describe('Filter by source repository.'),
   realm: z
@@ -168,7 +168,7 @@ export function registerSearchCSharpSymbolsTool(
     {
       title: 'Search C# Symbols',
       description:
-        'Full-text search across indexed C# types and member names from Barotrauma and LuaCsForBarotraumaPlugin.',
+        'Full-text search across indexed C# types and member names from Barotrauma, LuaCsForBarotraumaPlugin, and BaseBaroPlugin.',
       inputSchema: searchCSharpSymbolsInputSchema,
     },
     async args => {

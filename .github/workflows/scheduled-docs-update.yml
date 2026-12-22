@@ -35,6 +35,20 @@ jobs:
           fetch-depth: 1
           submodules: false
 
+      - name: Checkout BaroModDoc (shallow)
+        uses: actions/checkout@v4
+        with:
+          repository: Regalis11/BaroModDoc
+          path: BaroModDoc
+          fetch-depth: 1
+
+      - name: Checkout BaseBaroPlugin (shallow)
+        uses: actions/checkout@v4
+        with:
+          repository: FakeFishGames/BaseBaroPlugin
+          path: BaseBaroPlugin
+          fetch-depth: 1
+
       - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
@@ -51,6 +65,8 @@ jobs:
         env:
           BAROTRAUMA_REPO_DIR: ../Barotrauma
           LUACS_REPO_DIR: ../LuaCsForBarotraumaPlugin
+          BAROMODDOC_REPO_DIR: ../BaroModDoc
+          BASEBAROPLUGIN_REPO_DIR: ../BaseBaroPlugin
         run: npm run refresh
 
       - name: Check for generated changes
@@ -72,7 +88,7 @@ jobs:
           commit-message: 'docs: refresh generated catalogs from upstream Barotrauma & LuaCs'
           title: 'docs: refresh generated BaroSage catalogs'
           body: |
-            Automated weekly refresh from upstream `FakeFishGames/Barotrauma` and `Luatrauma/LuaCsForBarotraumaPlugin`.
+            Automated weekly refresh from upstream `FakeFishGames/Barotrauma`, `Luatrauma/LuaCsForBarotraumaPlugin`, `Regalis11/BaroModDoc`, and `FakeFishGames/BaseBaroPlugin`.
             Review `docs/generated/INDEX_REPORT.md` for snapshot count deltas.
           add-paths: |
             docs/generated

@@ -20,7 +20,7 @@ export const readCSharpSymbolInputSchema = z.object({
     .min(1)
     .describe('Short type name (e.g. "Character", "Reactor") or full name (e.g. "Barotrauma.Items.Components.Reactor").'),
   repo: z
-    .enum(['barotrauma', 'luacs', 'all'])
+    .enum(['barotrauma', 'luacs', 'basebaroplugin', 'all'])
     .default('all')
     .describe('Filter partials by repository.'),
   realm: z
@@ -149,7 +149,7 @@ function expandStartWithDocsAndAttrs(
 function queryPartials(
   db: DatabaseSync,
   typeName: string,
-  repo: 'barotrauma' | 'luacs' | 'all',
+  repo: 'barotrauma' | 'luacs' | 'basebaroplugin' | 'all',
   realm: 'shared' | 'client' | 'server' | 'all',
 ): CSharpPartialRow[] {
   const filters: string[] = []

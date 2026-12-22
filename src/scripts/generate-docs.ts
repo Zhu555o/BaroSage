@@ -13,6 +13,8 @@ export interface HistoryEntry {
   barotraumaVersion: string | null
   luacsCommit: string | null
   luacsGameVersion: string | null
+  baroModDocCommit?: string | null
+  baseBaroPluginCommit?: string | null
   contentConfigured: boolean
   stats: Omit<IndexStats, 'generatedAt'>
   recordedAt: string
@@ -90,6 +92,7 @@ function readStats(db: DatabaseSync): IndexStats {
     luaGlobals: tableCount(db, 'lua_globals'),
     harmonyPatches: tableCount(db, 'harmony_patches'),
     consoleCommands: tableCount(db, 'console_commands'),
+    modDocs: tableCount(db, 'mod_docs'),
   }
 }
 
@@ -99,6 +102,8 @@ function sameSnapshot(a: HistoryEntry, b: HistoryEntry): boolean {
     a.barotraumaVersion === b.barotraumaVersion &&
     a.luacsCommit === b.luacsCommit &&
     a.luacsGameVersion === b.luacsGameVersion &&
+    (a.baroModDocCommit ?? null) === (b.baroModDocCommit ?? null) &&
+    (a.baseBaroPluginCommit ?? null) === (b.baseBaroPluginCommit ?? null) &&
     a.contentConfigured === b.contentConfigured &&
     a.stats.csharpSymbols === b.stats.csharpSymbols &&
     a.stats.xmlSerializeProps === b.stats.xmlSerializeProps &&
@@ -106,7 +111,8 @@ function sameSnapshot(a: HistoryEntry, b: HistoryEntry): boolean {
     a.stats.luaHooks === b.stats.luaHooks &&
     a.stats.luaGlobals === b.stats.luaGlobals &&
     a.stats.harmonyPatches === b.stats.harmonyPatches &&
-    a.stats.consoleCommands === b.stats.consoleCommands
+    a.stats.consoleCommands === b.stats.consoleCommands &&
+    (a.stats.modDocs ?? 0) === (b.stats.modDocs ?? 0)
   )
 }
 
@@ -120,12 +126,16 @@ function formatDelta(current: number, previous: number | undefined): string {
 function formatManifestHeader(manifest: SourcesManifest): string {
   const bt = manifest.repos.barotrauma
   const lc = manifest.repos.luacs
+  const md = manifest.repos.baromoddoc
+  const bp = manifest.repos.basebaroplugin
   const ct = manifest.repos.content
   return [
     `> Auto-generated from \`data/index.db\` by \`npm run docs:update\`. Do not edit manually.`,
-    `> **Barotrauma:** ${bt.exists ? `\`${bt.commit?.slice(0, 8) ?? 'unknown'}\` (v${bt.gameVersion ?? '?'})` : 'missing'} · ` +
-      `**LuaCs:** ${lc.exists ? `\`${lc.commit?.slice(0, 8) ?? 'unknown'}\` (game v${lc.gameVersion ?? '?'}, mod v${lc.modVersion ?? '?'})` : 'missing'} · ` +
-      `**Vanilla Content XML:** ${ct.exists ? `${formatCount(ct.fileCount ?? 0)} files` : 'not configured'}`,
+    `> **Barotrauma:** ${bt?.exists ? `\`${bt.commit?.slice(0, 8) ?? 'unknown'}\` (v${bt.gameVersion ?? '?'})` : 'missing'} · ` +
+      `**LuaCs:** ${lc?.exists ? `\`${lc.commit?.slice(0, 8) ?? 'unknown'}\` (game v${lc.gameVersion ?? '?'}, mod v${lc.modVersion ?? '?'})` : 'missing'} · ` +
+      `**BaroModDoc:** ${md?.exists ? `\`${md.commit?.slice(0, 8) ?? 'unknown'}\`` : 'missing'} · ` +
+      `**BaseBaroPlugin:** ${bp?.exists ? `\`${bp.commit?.slice(0, 8) ?? 'unknown'}\`` : 'missing'} · ` +
+      `**Vanilla Content XML:** ${ct?.exists ? `${formatCount(ct.fileCount ?? 0)} files` : 'not configured'}`,
   ].join('\n')
 }
 
@@ -535,6 +545,85 @@ function renderConsoleCommandsDoc(db: DatabaseSync, manifest: SourcesManifest): 
   return lines.join('\n')
 }
 
+interface ModDocIndexRow {
+  docPath: string
+  title: string
+  category: string
+  summary: string
+}
+
+function renderModDocsIndexDoc(db: DatabaseSync, manifest: SourcesManifest): string {
+  const rows = db
+    .prepare(
+      `SELECT docPath, title, category, summary
+       FROM mod_docs
+       ORDER BY category ASC, docPath ASC`,
+    )
+    .all() as unknown as ModDocIndexRow[]
+
+  const grouped = new Map<string, ModDocIndexRow[]>()
+  for (const row of rows) {
+    const bucket = grouped.get(row.category)
+    if (bucket) bucket.push(row)
+    else grouped.set(row.category, [row])
+  }
+
+  const categoryOrder = [
+    'Intro',
+    'ContentTypes',
+    'ItemComponents',
+    'EventActions',
+    'Plugins',
+    'Plugins/Services',
+    'Editors',
+    'Misc',
+    'root',
+  ]
+  const orderedCategories = Array.from(grouped.keys()).sort((a, b) => {
+    const ia = categoryOrder.indexOf(a)
+    const ib = categoryOrder.indexOf(b)
+    if (ia !== -1 && ib !== -1) return ia - ib
+    if (ia !== -1) return -1
+    if (ib !== -1) return 1
+    return a.localeCompare(b)
+  })
+
+  const lines: string[] = [
+    '# Official BaroModDoc Documentation Index',
+    '',
+    formatManifestHeader(manifest),
+    '',
+    `Total indexed pages: **${formatCount(rows.length)}** across **${grouped.size}** categories.`,
+    '',
+  ]
+
+  if (rows.length === 0) {
+    lines.push('_No BaroModDoc pages indexed yet._', '')
+    return lines.join('\n')
+  }
+
+  lines.push('## Summary by Category', '', '| Category | Pages |', '| --- | ---: |')
+  for (const cat of orderedCategories) {
+    lines.push(`| ${codeSpan(cat)} | ${formatCount(grouped.get(cat)!.length)} |`)
+  }
+  lines.push('')
+
+  for (const cat of orderedCategories) {
+    const bucket = grouped.get(cat)!
+    lines.push(`## \`${cat}\` (${formatCount(bucket.length)})`, '')
+    lines.push('| Title | Doc Path | MCP Resource |')
+    lines.push('| --- | --- | --- |')
+    for (const row of bucket) {
+      lines.push(
+        `| ${escapeMdCell(row.title, 100)} | ${codeSpan(row.docPath)} | ${codeSpan(`barosage://moddocs/${row.docPath}`)} |`,
+      )
+    }
+    lines.push('')
+  }
+
+  return lines.join('\n')
+}
+
 function renderIndexReportDoc(
   manifest: SourcesManifest,
   stats: IndexStats,
@@ -542,6 +631,8 @@ function renderIndexReportDoc(
 ): string {
   const bt = manifest.repos.barotrauma
   const lc = manifest.repos.luacs
+  const md = manifest.repos.baromoddoc
+  const bp = manifest.repos.basebaroplugin
   const ct = manifest.repos.content
   const previous = history.length >= 2 ? history[history.length - 2] : undefined
 
@@ -554,9 +645,11 @@ function renderIndexReportDoc(
     '',
     '| Source | Status | Branch | Commit | Version |',
     '| --- | --- | --- | --- | --- |',
-    `| \`barotrauma\` | ${bt.exists ? 'Indexed' : 'Missing'} | ${codeSpan(bt.branch)} | ${codeSpan(bt.commit?.slice(0, 8))} | ${codeSpan(bt.gameVersion)} |`,
-    `| \`luacs\` | ${lc.exists ? 'Indexed' : 'Missing'} | ${codeSpan(lc.branch)} | ${codeSpan(lc.commit?.slice(0, 8))} | game ${codeSpan(lc.gameVersion)} / mod ${codeSpan(lc.modVersion)} |`,
-    `| \`content\` | ${ct.exists ? `${formatCount(ct.fileCount ?? 0)} XML files` : 'Not configured'} | — | — | — |`,
+    `| \`barotrauma\` | ${bt?.exists ? 'Indexed' : 'Missing'} | ${codeSpan(bt?.branch)} | ${codeSpan(bt?.commit?.slice(0, 8))} | ${codeSpan(bt?.gameVersion)} |`,
+    `| \`luacs\` | ${lc?.exists ? 'Indexed' : 'Missing'} | ${codeSpan(lc?.branch)} | ${codeSpan(lc?.commit?.slice(0, 8))} | game ${codeSpan(lc?.gameVersion)} / mod ${codeSpan(lc?.modVersion)} |`,
+    `| \`baromoddoc\` | ${md?.exists ? 'Indexed' : 'Missing'} | ${codeSpan(md?.branch)} | ${codeSpan(md?.commit?.slice(0, 8))} | — |`,
+    `| \`basebaroplugin\` | ${bp?.exists ? 'Indexed' : 'Missing'} | ${codeSpan(bp?.branch)} | ${codeSpan(bp?.commit?.slice(0, 8))} | — |`,
+    `| \`content\` | ${ct?.exists ? `${formatCount(ct.fileCount ?? 0)} XML files` : 'Not configured'} | — | — | — |`,
     '',
     '## Table Counts',
     '',
@@ -569,16 +662,17 @@ function renderIndexReportDoc(
     `| \`lua_globals\` | ${formatCount(stats.luaGlobals)} | ${formatDelta(stats.luaGlobals, previous?.stats.luaGlobals)} |`,
     `| \`harmony_patches\` | ${formatCount(stats.harmonyPatches)} | ${formatDelta(stats.harmonyPatches, previous?.stats.harmonyPatches)} |`,
     `| \`console_commands\` | ${formatCount(stats.consoleCommands)} | ${formatDelta(stats.consoleCommands, previous?.stats.consoleCommands)} |`,
+    `| \`mod_docs\` | ${formatCount(stats.modDocs)} | ${formatDelta(stats.modDocs, previous?.stats.modDocs)} |`,
     '',
   ]
 
   if (history.length > 0) {
     lines.push('## Snapshot History (recent 10)', '')
-    lines.push('| Barotrauma | LuaCs | C# | `[Serialize]` | XML Defs | Hooks | Globals | Patches | Commands |')
-    lines.push('| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')
+    lines.push('| Barotrauma | LuaCs | BaroModDoc | BaseBaroPlugin | C# | `[Serialize]` | XML Defs | Hooks | Globals | Patches | Commands | ModDocs |')
+    lines.push('| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')
     for (const h of history.slice(-10).reverse()) {
       lines.push(
-        `| ${codeSpan(h.barotraumaCommit?.slice(0, 8))} (${h.barotraumaVersion ?? '?'}) | ${codeSpan(h.luacsCommit?.slice(0, 8))} (${h.luacsGameVersion ?? '?'}) | ${formatCount(h.stats.csharpSymbols)} | ${formatCount(h.stats.xmlSerializeProps)} | ${formatCount(h.stats.xmlDefs)} | ${formatCount(h.stats.luaHooks)} | ${formatCount(h.stats.luaGlobals)} | ${formatCount(h.stats.harmonyPatches)} | ${formatCount(h.stats.consoleCommands)} |`,
+        `| ${codeSpan(h.barotraumaCommit?.slice(0, 8))} (${h.barotraumaVersion ?? '?'}) | ${codeSpan(h.luacsCommit?.slice(0, 8))} (${h.luacsGameVersion ?? '?'}) | ${codeSpan(h.baroModDocCommit?.slice(0, 8))} | ${codeSpan(h.baseBaroPluginCommit?.slice(0, 8))} | ${formatCount(h.stats.csharpSymbols)} | ${formatCount(h.stats.xmlSerializeProps)} | ${formatCount(h.stats.xmlDefs)} | ${formatCount(h.stats.luaHooks)} | ${formatCount(h.stats.luaGlobals)} | ${formatCount(h.stats.harmonyPatches)} | ${formatCount(h.stats.consoleCommands)} | ${formatCount(h.stats.modDocs ?? 0)} |`,
       )
     }
     lines.push('')
@@ -590,14 +684,18 @@ function renderIndexReportDoc(
 function renderReadmeStatusBlock(manifest: SourcesManifest, stats: IndexStats): string {
   const bt = manifest.repos.barotrauma
   const lc = manifest.repos.luacs
+  const md = manifest.repos.baromoddoc
+  const bp = manifest.repos.basebaroplugin
   const ct = manifest.repos.content
   return [
     '| Metric | Current Snapshot |',
     '| --- | --- |',
-    `| Barotrauma | ${bt.exists ? `\`${bt.commit?.slice(0, 8) ?? '?'}\` (v${bt.gameVersion ?? '?'})` : 'not found'} |`,
-    `| LuaCsForBarotraumaPlugin | ${lc.exists ? `\`${lc.commit?.slice(0, 8) ?? '?'}\` (game v${lc.gameVersion ?? '?'}, mod v${lc.modVersion ?? '?'})` : 'not found'} |`,
-    `| Vanilla \`Content/\` XML | ${ct.exists ? `${formatCount(ct.fileCount ?? 0)} XML files` : 'optional (`BAROTRAUMA_CONTENT_DIR` unset)'} |`,
-    `| Indexed Totals | ${formatCount(stats.csharpSymbols)} C# types · ${formatCount(stats.xmlSerializeProps)} \`[Serialize]\` props · ${formatCount(stats.xmlDefs)} XML defs · ${formatCount(stats.luaHooks)} Lua hooks · ${formatCount(stats.luaGlobals)} Lua bindings · ${formatCount(stats.harmonyPatches)} Harmony patches · ${formatCount(stats.consoleCommands)} commands |`,
+    `| Barotrauma | ${bt?.exists ? `\`${bt.commit?.slice(0, 8) ?? '?'}\` (v${bt.gameVersion ?? '?'})` : 'not found'} |`,
+    `| LuaCsForBarotraumaPlugin | ${lc?.exists ? `\`${lc.commit?.slice(0, 8) ?? '?'}\` (game v${lc.gameVersion ?? '?'}, mod v${lc.modVersion ?? '?'})` : 'not found'} |`,
+    `| BaroModDoc | ${md?.exists ? `\`${md.commit?.slice(0, 8) ?? '?'}\`` : 'not found'} |`,
+    `| BaseBaroPlugin | ${bp?.exists ? `\`${bp.commit?.slice(0, 8) ?? '?'}\`` : 'not found'} |`,
+    `| Vanilla \`Content/\` XML | ${ct?.exists ? `${formatCount(ct.fileCount ?? 0)} XML files` : 'optional (`BAROTRAUMA_CONTENT_DIR` unset)'} |`,
+    `| Indexed Totals | ${formatCount(stats.csharpSymbols)} C# types · ${formatCount(stats.xmlSerializeProps)} \`[Serialize]\` props · ${formatCount(stats.xmlDefs)} XML defs · ${formatCount(stats.luaHooks)} Lua hooks · ${formatCount(stats.luaGlobals)} Lua bindings · ${formatCount(stats.harmonyPatches)} Harmony patches · ${formatCount(stats.consoleCommands)} commands · ${formatCount(stats.modDocs)} mod docs |`,
   ].join('\n')
 }
 
@@ -665,6 +763,16 @@ const TOOL_ZH_SUMMARY: Record<string, { category: string; description: string }>
     description:
       '检索 LuaCs Lua 全局绑定（关联至 Barotrauma C# 类型）、针对 Barotrauma 方法的 Harmony 补丁以及 Barotrauma/LuaCs 控制台命令。',
   },
+  search_mod_docs: {
+    category: '文档',
+    description:
+      '全文检索已索引的官方 BaroModDoc 模组文档（ContentTypes、ItemComponents、EventActions、Plugins/Services、Intro 等），返回标题、分类、摘要与 MCP 资源链接。',
+  },
+  get_mod_doc: {
+    category: '文档',
+    description:
+      '读取指定 BaroModDoc 官方 Markdown 文档（支持按路径或标题查找与行范围切片），并附带内部相关文档链接。',
+  },
   get_index_status: {
     category: '元信息',
     description:
@@ -675,14 +783,18 @@ const TOOL_ZH_SUMMARY: Record<string, { category: string; description: string }>
 function renderReadmeStatusBlockZh(manifest: SourcesManifest, stats: IndexStats): string {
   const bt = manifest.repos.barotrauma
   const lc = manifest.repos.luacs
+  const md = manifest.repos.baromoddoc
+  const bp = manifest.repos.basebaroplugin
   const ct = manifest.repos.content
   return [
     '| 指标 | 当前快照 |',
     '| --- | --- |',
-    `| Barotrauma | ${bt.exists ? `\`${bt.commit?.slice(0, 8) ?? '?'}\`（v${bt.gameVersion ?? '?'}）` : '未找到'} |`,
-    `| LuaCsForBarotraumaPlugin | ${lc.exists ? `\`${lc.commit?.slice(0, 8) ?? '?'}\`（游戏 v${lc.gameVersion ?? '?'}，模组 v${lc.modVersion ?? '?'}）` : '未找到'} |`,
-    `| 原版 \`Content/\` XML | ${ct.exists ? `${formatCount(ct.fileCount ?? 0)} 个 XML 文件` : '可选（未配置 `BAROTRAUMA_CONTENT_DIR`）'} |`,
-    `| 索引总量 | ${formatCount(stats.csharpSymbols)} 个 C# 类型 · ${formatCount(stats.xmlSerializeProps)} 个 \`[Serialize]\` 属性 · ${formatCount(stats.xmlDefs)} 个 XML 定义 · ${formatCount(stats.luaHooks)} 个 Lua 钩子 · ${formatCount(stats.luaGlobals)} 个 Lua 绑定 · ${formatCount(stats.harmonyPatches)} 个 Harmony 补丁 · ${formatCount(stats.consoleCommands)} 条命令 |`,
+    `| Barotrauma | ${bt?.exists ? `\`${bt.commit?.slice(0, 8) ?? '?'}\`（v${bt.gameVersion ?? '?'}）` : '未找到'} |`,
+    `| LuaCsForBarotraumaPlugin | ${lc?.exists ? `\`${lc.commit?.slice(0, 8) ?? '?'}\`（游戏 v${lc.gameVersion ?? '?'}，模组 v${lc.modVersion ?? '?'}）` : '未找到'} |`,
+    `| BaroModDoc | ${md?.exists ? `\`${md.commit?.slice(0, 8) ?? '?'}\`` : '未找到'} |`,
+    `| BaseBaroPlugin | ${bp?.exists ? `\`${bp.commit?.slice(0, 8) ?? '?'}\`` : '未找到'} |`,
+    `| 原版 \`Content/\` XML | ${ct?.exists ? `${formatCount(ct.fileCount ?? 0)} 个 XML 文件` : '可选（未配置 `BAROTRAUMA_CONTENT_DIR`）'} |`,
+    `| 索引总量 | ${formatCount(stats.csharpSymbols)} 个 C# 类型 · ${formatCount(stats.xmlSerializeProps)} 个 \`[Serialize]\` 属性 · ${formatCount(stats.xmlDefs)} 个 XML 定义 · ${formatCount(stats.luaHooks)} 个 Lua 钩子 · ${formatCount(stats.luaGlobals)} 个 Lua 绑定 · ${formatCount(stats.harmonyPatches)} 个 Harmony 补丁 · ${formatCount(stats.consoleCommands)} 条命令 · ${formatCount(stats.modDocs)} 篇官方模组文档 |`,
   ].join('\n')
 }
 
@@ -739,6 +851,8 @@ export async function generateDocs(
       barotraumaVersion: manifest.repos.barotrauma.gameVersion,
       luacsCommit: manifest.repos.luacs.commit,
       luacsGameVersion: manifest.repos.luacs.gameVersion,
+      baroModDocCommit: manifest.repos.baromoddoc?.commit ?? null,
+      baseBaroPluginCommit: manifest.repos.basebaroplugin?.commit ?? null,
       contentConfigured: manifest.repos.content.exists,
       stats: {
         csharpSymbols: stats.csharpSymbols,
@@ -748,6 +862,7 @@ export async function generateDocs(
         luaGlobals: stats.luaGlobals,
         harmonyPatches: stats.harmonyPatches,
         consoleCommands: stats.consoleCommands,
+        modDocs: stats.modDocs,
       },
       recordedAt: manifest.generatedAt,
     }
@@ -766,6 +881,7 @@ export async function generateDocs(
       [join(generatedDir, 'HARMONY_PATCHES.md'), renderHarmonyPatchesDoc(db, manifest)],
       [join(generatedDir, 'XML_SCHEMA_CATALOG.md'), renderXmlSchemaDoc(db, manifest)],
       [join(generatedDir, 'CONSOLE_COMMANDS.md'), renderConsoleCommandsDoc(db, manifest)],
+      [join(generatedDir, 'MOD_DOCS_INDEX.md'), renderModDocsIndexDoc(db, manifest)],
       [join(generatedDir, 'INDEX_REPORT.md'), renderIndexReportDoc(manifest, stats, effectiveHistory)],
     ])
 

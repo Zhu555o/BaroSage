@@ -27,7 +27,7 @@ export const TOOL_CATALOG: readonly ExtendedToolCatalogEntry[] = [
     title: 'Search Source Code',
     category: 'source',
     description:
-      'Regex/text search across Barotrauma, LuaCsForBarotraumaPlugin, optional vanilla Content XML, and BaroSage docs using ripgrep (rg). Excludes .git and vendored Libraries/ (except BarotraumaCore) by default.',
+      'Regex/text search across Barotrauma, LuaCsForBarotraumaPlugin, BaroModDoc, BaseBaroPlugin, optional vanilla Content XML, and BaroSage docs using ripgrep (rg). Excludes .git and vendored Libraries/ (except BarotraumaCore) by default.',
     parameters: [
       {
         name: 'query',
@@ -37,7 +37,7 @@ export const TOOL_CATALOG: readonly ExtendedToolCatalogEntry[] = [
       },
       {
         name: 'repo',
-        type: "'barotrauma' | 'luacs' | 'content' | 'docs' | 'all'",
+        type: "'barotrauma' | 'luacs' | 'baromoddoc' | 'basebaroplugin' | 'content' | 'docs' | 'all'",
         required: false,
         default: "'all'",
         description: 'Target repository/root to search.',
@@ -77,18 +77,18 @@ export const TOOL_CATALOG: readonly ExtendedToolCatalogEntry[] = [
     title: 'Read File',
     category: 'source',
     description:
-      'Safely read a line slice from a file inside Barotrauma, LuaCsForBarotraumaPlugin, vanilla Content, or docs using MultiRootSandbox.',
+      'Safely read a line slice from a file inside Barotrauma, LuaCsForBarotraumaPlugin, BaroModDoc, BaseBaroPlugin, vanilla Content, or docs using MultiRootSandbox.',
     parameters: [
       {
         name: 'path',
         type: 'string',
         required: true,
         description:
-          'Scoped path such as "barotrauma:Barotrauma/BarotraumaShared/SharedSource/Items/Item.cs", "luacs:SharedProject/SharedSource/Plugin.cs", "content:Items/Tools/tools.xml", or "docs:ARCHITECTURE.md" (or relative path when repo is set).',
+          'Scoped path such as "barotrauma:Barotrauma/BarotraumaShared/SharedSource/Items/Item.cs", "luacs:SharedProject/SharedSource/Plugin.cs", "baromoddoc:docs/ItemComponents/Reactor.md", "basebaroplugin:SharedProject/SharedSource/Plugin.cs", "content:Items/Tools/tools.xml", or "docs:ARCHITECTURE.md" (or relative path when repo is set).',
       },
       {
         name: 'repo',
-        type: "'barotrauma' | 'luacs' | 'content' | 'docs'",
+        type: "'barotrauma' | 'luacs' | 'baromoddoc' | 'basebaroplugin' | 'content' | 'docs'",
         required: false,
         description: 'Optional default root when path does not include a scope prefix.',
       },
@@ -125,7 +125,7 @@ export const TOOL_CATALOG: readonly ExtendedToolCatalogEntry[] = [
       },
       {
         name: 'repo',
-        type: "'barotrauma' | 'luacs' | 'content' | 'docs'",
+        type: "'barotrauma' | 'luacs' | 'baromoddoc' | 'basebaroplugin' | 'content' | 'docs'",
         required: false,
         description: 'Optional default root when path does not include a scope prefix.',
       },
@@ -155,7 +155,7 @@ export const TOOL_CATALOG: readonly ExtendedToolCatalogEntry[] = [
       },
       {
         name: 'repo',
-        type: "'barotrauma' | 'luacs' | 'all'",
+        type: "'barotrauma' | 'luacs' | 'basebaroplugin' | 'all'",
         required: false,
         default: "'all'",
         description: 'Filter by source repository.',
@@ -210,7 +210,7 @@ export const TOOL_CATALOG: readonly ExtendedToolCatalogEntry[] = [
       },
       {
         name: 'repo',
-        type: "'barotrauma' | 'luacs' | 'all'",
+        type: "'barotrauma' | 'luacs' | 'basebaroplugin' | 'all'",
         required: false,
         default: "'all'",
         description: 'Filter partials by repository.',
@@ -261,7 +261,7 @@ export const TOOL_CATALOG: readonly ExtendedToolCatalogEntry[] = [
       },
       {
         name: 'repo',
-        type: "'barotrauma' | 'luacs' | 'content' | 'all'",
+        type: "'barotrauma' | 'luacs' | 'basebaroplugin' | 'content' | 'all'",
         required: false,
         default: "'all'",
         description: 'Filter by source repository.',
@@ -303,7 +303,7 @@ export const TOOL_CATALOG: readonly ExtendedToolCatalogEntry[] = [
       },
       {
         name: 'repo',
-        type: "'barotrauma' | 'luacs' | 'content' | 'all'",
+        type: "'barotrauma' | 'luacs' | 'basebaroplugin' | 'content' | 'all'",
         required: false,
         default: "'all'",
         description: 'Optional repository filter.',
@@ -437,6 +437,67 @@ export const TOOL_CATALOG: readonly ExtendedToolCatalogEntry[] = [
     example: '{ "query": "Components", "scope": "globals" }',
   },
   {
+    name: 'search_mod_docs',
+    title: 'Search Official BaroModDoc',
+    category: 'docs',
+    description:
+      'Full-text search across indexed official BaroModDoc Markdown guides, XML component/event references, and native C# plugin service docs.',
+    parameters: [
+      {
+        name: 'query',
+        type: 'string',
+        required: false,
+        default: "''",
+        description: 'Search query matching doc title, path, category, headings, summary, or full markdown content.',
+      },
+      {
+        name: 'category',
+        type: 'string',
+        required: false,
+        description:
+          'Optional category filter: ItemComponents, EventActions, ContentTypes, Plugins, Plugins/Services, Misc, Intro, Editors, or root.',
+      },
+      {
+        name: 'limit',
+        type: 'number',
+        required: false,
+        default: '20',
+        description: 'Maximum results to return (1-100).',
+      },
+    ],
+    example: '{ "query": "Reactor", "category": "ItemComponents" }',
+  },
+  {
+    name: 'get_mod_doc',
+    title: 'Get Official BaroModDoc Page',
+    category: 'docs',
+    description:
+      'Fetch an official BaroModDoc Markdown page by docPath (with or without .md) or title, returning line-sliced content and related internal links.',
+    parameters: [
+      {
+        name: 'doc_path',
+        type: 'string',
+        required: true,
+        description: 'BaroModDoc path (e.g. "ItemComponents/Reactor.md", "Plugins/Services/IBarotraumaPlugin") or page title.',
+      },
+      {
+        name: 'start_line',
+        type: 'number',
+        required: false,
+        default: '1',
+        description: '1-based starting line number.',
+      },
+      {
+        name: 'line_count',
+        type: 'number',
+        required: false,
+        default: '250',
+        description: 'Number of lines to return (1-2000).',
+      },
+    ],
+    example: '{ "doc_path": "Plugins/Services/IBarotraumaPlugin.md" }',
+  },
+  {
     name: 'get_index_status',
     title: 'Get Index Status',
     category: 'meta',
@@ -468,5 +529,19 @@ export const RESOURCE_CATALOG: readonly ResourceCatalogEntry[] = [
     mimeType: 'text/markdown',
     description:
       'Read a Markdown documentation file from docs/ safely via MultiRootSandbox (supports nested paths such as generated/LUA_HOOKS.md).',
+  },
+  {
+    name: 'moddocs-index',
+    uriTemplate: 'barosage://moddocs/index',
+    mimeType: 'application/json',
+    description:
+      'JSON index of all official BaroModDoc Markdown pages indexed in mod_docs.',
+  },
+  {
+    name: 'moddocs',
+    uriTemplate: 'barosage://moddocs/{+docPath}',
+    mimeType: 'text/markdown',
+    description:
+      'Read an official BaroModDoc Markdown page from mod_docs (or safely via baromoddoc:docs/...) including nested paths like Plugins/Services/IBarotraumaPlugin.md.',
   },
 ]

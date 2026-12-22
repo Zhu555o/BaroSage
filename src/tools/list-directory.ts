@@ -14,7 +14,7 @@ export const listDirectoryInputSchema = z.object({
       'Scoped directory path (e.g. "barotrauma:Barotrauma/BarotraumaShared/SharedSource/Items", "luacs:SharedProject", "docs:"). Empty lists configured roots.',
     ),
   repo: z
-    .enum(['barotrauma', 'luacs', 'content', 'docs'])
+    .enum(['barotrauma', 'luacs', 'baromoddoc', 'basebaroplugin', 'content', 'docs'])
     .optional()
     .describe('Optional default sandbox root when path has no scope prefix.'),
   limit: z

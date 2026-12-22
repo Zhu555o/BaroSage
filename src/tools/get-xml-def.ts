@@ -15,7 +15,7 @@ export const getXmlDefInputSchema = z.object({
     .optional()
     .describe('Optional content type or category filter.'),
   repo: z
-    .enum(['barotrauma', 'luacs', 'content', 'all'])
+    .enum(['barotrauma', 'luacs', 'basebaroplugin', 'content', 'all'])
     .default('all')
     .describe('Optional repository filter.'),
   include_parent: z
@@ -57,7 +57,7 @@ function parseStringArray(raw: string): string[] {
 function queryExactDefs(
   db: DatabaseSync,
   identifier: string,
-  repo: 'barotrauma' | 'luacs' | 'content' | 'all',
+  repo: 'barotrauma' | 'luacs' | 'basebaroplugin' | 'content' | 'all',
   contentType?: string,
 ): XmlDefFullRow[] {
   const clauses = ['LOWER(identifier) = LOWER(?)']

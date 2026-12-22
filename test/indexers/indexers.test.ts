@@ -7,6 +7,7 @@ import { loadConfig } from '../../src/config.ts'
 import { atomicBuildDatabase, initSchema, openDatabase, rebuildFts, setMeta } from '../../src/db/schema.ts'
 import { indexCSharp } from '../../src/indexers/index-csharp.ts'
 import { indexLuaCs } from '../../src/indexers/index-luacs.ts'
+import { indexModDocs } from '../../src/indexers/index-mod-docs.ts'
 import { indexXmlDefs } from '../../src/indexers/index-xml-defs.ts'
 import { generateDocs } from '../../src/scripts/generate-docs.ts'
 import type { SourcesManifest } from '../../src/types.ts'
@@ -463,10 +464,138 @@ describe('indexers', () => {
     assert.equal(itemGlobal.targetCsType, 'Barotrauma.Item')
 
     const cmd = db.prepare("SELECT name, repo, help FROM console_commands WHERE name = 'reloadlua'").get() as { name: string; repo: string; help: string }
+    assert.equal(cmd.name, 'reloadlua')
     assert.equal(cmd.repo, 'luacs')
     assert.equal(cmd.help, 'Reloads all Lua scripts.')
 
     db.close()
+  })
+
+  it('indexes BaseBaroPlugin C# and XML templates without indexing BaroAutoDoc', async () => {
+    const base = makeTempDir('barosage-idx-baseplugin-')
+    const bpDir = join(base, 'BaseBaroPlugin')
+    const mdDir = join(base, 'BaroModDoc')
+
+    writeFixture(bpDir, 'SharedProject/SharedSource/Plugin.cs', 'namespace ExampleMod\n{\n    public partial class Plugin { }\n}\n')
+    writeFixture(bpDir, 'ClientProject/ClientSource/PluginClient.cs', 'namespace ExampleMod\n{\n    public partial class Plugin { }\n}\n')
+    writeFixture(bpDir, 'ServerProject/ServerSource/PluginServer.cs', 'namespace ExampleMod\n{\n    public partial class Plugin { }\n}\n')
+    writeFixture(bpDir, 'PluginToolbox/Program.cs', 'namespace PluginToolbox\n{\n    class Program { }\n}\n')
+    writeFixture(bpDir, 'ContentPackageBuilder/filelist.xml', '<ContentPackage name="%ModName%"><PluginInfo file="%ModDir%/PluginInfo.xml" /></ContentPackage>')
+    writeFixture(bpDir, 'ContentPackageBuilder/PluginInfo.xml', '<PluginInfos notsyncedinmultiplayer="false" />')
+    writeFixture(mdDir, 'BaroAutoDoc/Program.cs', 'namespace BaroAutoDoc\n{\n    class ExcludedAutoDoc { }\n}\n')
+
+    const cfg = loadConfig({
+      projectRoot: base,
+      barotraumaRepoDir: join(base, 'none-bt'),
+      luacsRepoDir: join(base, 'none-lc'),
+      baroModDocRepoDir: mdDir,
+      baseBaroPluginRepoDir: bpDir,
+    })
+
+    const db = openDatabase(':memory:')
+    initSchema(db)
+    const csRes = await indexCSharp(db, cfg)
+    const xmlRes = await indexXmlDefs(db, cfg)
+    rebuildFts(db)
+
+    assert.equal(csRes.csharpSymbols, 4)
+    assert.equal(xmlRes.xmlDefs, 2)
+
+    const sides = db.prepare("SELECT side FROM csharp_symbols WHERE repo = 'basebaroplugin' ORDER BY side").all() as Array<{ side: string }>
+    assert.deepEqual(sides.map(s => s.side), ['BasePluginClient', 'BasePluginServer', 'BasePluginShared', 'BasePluginToolbox'])
+
+    const autoDoc = db.prepare("SELECT COUNT(*) AS n FROM csharp_symbols WHERE typeName = 'ExcludedAutoDoc'").get() as { n: number }
+    assert.equal(autoDoc.n, 0)
+
+    const bpXml = db.prepare("SELECT category FROM xml_defs WHERE repo = 'basebaroplugin' ORDER BY category").all() as Array<{ category: string }>
+    assert.deepEqual(bpXml.map(r => r.category), ['ContentPackage', 'PluginInfos'])
+
+    db.close()
+  })
+
+  it('indexes BaroModDoc markdown docs (frontmatter, H1, filename fallback, Plugins/Services, internal links) and handles missing dir', async () => {
+    const base = makeTempDir('barosage-idx-moddocs-')
+    const mdDir = join(base, 'BaroModDoc')
+
+    writeFixture(
+      mdDir,
+      'docs/index.md',
+      [
+        '---',
+        'title: Barotrauma Modding Guide',
+        '---',
+        'Welcome to modding.',
+        '',
+        'See [Reactor](ItemComponents/Reactor.md) and [External](https://example.com/x.md).',
+      ].join('\n'),
+    )
+    writeFixture(
+      mdDir,
+      'docs/ItemComponents/Reactor.md',
+      [
+        '# Reactor',
+        '',
+        'Controls submarine nuclear power.',
+        '',
+        '## Attributes',
+        '```xml',
+        '# not a heading',
+        '```',
+        'Also see [Powered](Powered.md#attrs).',
+      ].join('\n'),
+    )
+    writeFixture(
+      mdDir,
+      'docs/Plugins/Services/IBarotraumaPlugin.md',
+      'Entry point interface for native plugins.\n',
+    )
+    writeFixture(mdDir, 'docs/assets/ignored.md', '# Should be skipped')
+
+    const cfg = loadConfig({ projectRoot: base, baroModDocRepoDir: mdDir })
+    const db = openDatabase(':memory:')
+    initSchema(db)
+    const res = await indexModDocs(db, cfg)
+    rebuildFts(db)
+
+    assert.equal(res.modDocs, 3)
+
+    const indexDoc = db.prepare("SELECT title, category, summary, linksJson FROM mod_docs WHERE docPath = 'index.md'").get() as {
+      title: string
+      category: string
+      summary: string
+      linksJson: string
+    }
+    assert.equal(indexDoc.title, 'Barotrauma Modding Guide')
+    assert.equal(indexDoc.category, 'root')
+    assert.equal(indexDoc.summary, 'Welcome to modding.')
+    assert.deepEqual(JSON.parse(indexDoc.linksJson), ['ItemComponents/Reactor.md'])
+
+    const reactorDoc = db.prepare("SELECT title, category, headingsText, linksJson FROM mod_docs WHERE docPath = 'ItemComponents/Reactor.md'").get() as {
+      title: string
+      category: string
+      headingsText: string
+      linksJson: string
+    }
+    assert.equal(reactorDoc.title, 'Reactor')
+    assert.equal(reactorDoc.category, 'ItemComponents')
+    assert.ok(reactorDoc.headingsText.includes('Attributes'))
+    assert.ok(!reactorDoc.headingsText.includes('not a heading'))
+    assert.deepEqual(JSON.parse(reactorDoc.linksJson), ['ItemComponents/Powered.md'])
+
+    const svcDoc = db.prepare("SELECT title, category FROM mod_docs WHERE docPath = 'Plugins/Services/IBarotraumaPlugin.md'").get() as {
+      title: string
+      category: string
+    }
+    assert.equal(svcDoc.title, 'IBarotraumaPlugin')
+    assert.equal(svcDoc.category, 'Plugins/Services')
+
+    const missingDb = openDatabase(':memory:')
+    initSchema(missingDb)
+    const missingRes = await indexModDocs(missingDb, loadConfig({ projectRoot: base, baroModDocRepoDir: join(base, 'missing-moddoc') }))
+    assert.deepEqual(missingRes, { modDocs: 0 })
+
+    db.close()
+    missingDb.close()
   })
 })
 
@@ -500,7 +629,7 @@ describe('generateDocs drift detection', () => {
     )
 
     const manifest: SourcesManifest = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       generatedAt: '2026-12-20T00:00:00.000Z',
       repos: {
         barotrauma: {
@@ -526,6 +655,30 @@ describe('generateDocs drift detection', () => {
           commitSubject: 'Fixture LuaCs commit',
           gameVersion: '1.15.4.0',
           modVersion: '1.0.0',
+        },
+        baromoddoc: {
+          name: 'baromoddoc',
+          path: join(base, 'BaroModDoc'),
+          exists: true,
+          remoteUrl: 'https://github.com/Regalis11/BaroModDoc',
+          branch: 'main',
+          commit: '393fa727890beba522eec0c2caf7aeaecee3461b',
+          commitDate: '2026-12-11T19:21:32-03:00',
+          commitSubject: 'Fixture BaroModDoc commit',
+          gameVersion: null,
+          modVersion: null,
+        },
+        basebaroplugin: {
+          name: 'basebaroplugin',
+          path: join(base, 'BaseBaroPlugin'),
+          exists: true,
+          remoteUrl: 'https://github.com/FakeFishGames/BaseBaroPlugin',
+          branch: 'master',
+          commit: '19105acb68fdbe623dfaa5ff5daa3c66d476e17b',
+          commitDate: '2026-11-25T11:37:23-03:00',
+          commitSubject: 'Fixture BaseBaroPlugin commit',
+          gameVersion: null,
+          modVersion: null,
         },
         content: {
           name: 'content',

@@ -797,6 +797,45 @@ function buildScanTargets(config: BaroSageConfig): ScanTarget[] {
     console.warn(`[index-csharp] Warning: LuaCs repo not found at ${config.luacsRepoDir}`)
   }
 
+  if (existsSync(config.baseBaroPluginRepoDir)) {
+    targets.push(
+      {
+        repo: 'basebaroplugin',
+        repoRoot: config.baseBaroPluginRepoDir,
+        subDir: 'SharedProject/SharedSource',
+        project: 'BasePluginShared',
+        side: 'BasePluginShared',
+        defaultRealm: 'shared',
+      },
+      {
+        repo: 'basebaroplugin',
+        repoRoot: config.baseBaroPluginRepoDir,
+        subDir: 'ClientProject/ClientSource',
+        project: 'BasePluginClient',
+        side: 'BasePluginClient',
+        defaultRealm: 'client',
+      },
+      {
+        repo: 'basebaroplugin',
+        repoRoot: config.baseBaroPluginRepoDir,
+        subDir: 'ServerProject/ServerSource',
+        project: 'BasePluginServer',
+        side: 'BasePluginServer',
+        defaultRealm: 'server',
+      },
+      {
+        repo: 'basebaroplugin',
+        repoRoot: config.baseBaroPluginRepoDir,
+        subDir: 'PluginToolbox',
+        project: 'BasePluginToolbox',
+        side: 'BasePluginToolbox',
+        defaultRealm: 'shared',
+      },
+    )
+  } else {
+    console.warn(`[index-csharp] Warning: BaseBaroPlugin repo not found at ${config.baseBaroPluginRepoDir}`)
+  }
+
   return targets
 }
 

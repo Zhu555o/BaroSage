@@ -11,7 +11,7 @@ export const searchXmlDefsInputSchema = z.object({
     .default('')
     .describe('Search query matching identifier, name, display name, category, tags, or summary.'),
   repo: z
-    .enum(['barotrauma', 'luacs', 'content', 'all'])
+    .enum(['barotrauma', 'luacs', 'basebaroplugin', 'content', 'all'])
     .default('all')
     .describe('Filter by source repository.'),
   content_type: z

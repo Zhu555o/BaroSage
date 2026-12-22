@@ -3,11 +3,17 @@
  * All line numbers (`startLine`, `endLine`, `line`) are 1-based inclusive.
  */
 
-export type RepoName = 'barotrauma' | 'luacs' | 'content'
+export type RepoName = 'barotrauma' | 'luacs' | 'baromoddoc' | 'basebaroplugin' | 'content'
 
 export type Realm = 'shared' | 'client' | 'server'
 
-export type SandboxRootName = 'barotrauma' | 'luacs' | 'content' | 'docs'
+export type SandboxRootName =
+  | 'barotrauma'
+  | 'luacs'
+  | 'baromoddoc'
+  | 'basebaroplugin'
+  | 'content'
+  | 'docs'
 
 export type CSharpProjectSide =
   | 'shared'
@@ -18,6 +24,10 @@ export type CSharpProjectSide =
   | 'dlc-server'
   | 'corelib'
   | 'plugin-toolbox'
+  | 'BasePluginShared'
+  | 'BasePluginClient'
+  | 'BasePluginServer'
+  | 'BasePluginToolbox'
   | 'other'
 
 export type CSharpSymbolKind =
@@ -200,6 +210,18 @@ export interface SourcesManifest {
   repos: Record<RepoName, SourceRepoManifest>
 }
 
+export interface ModDocRecord {
+  id?: number
+  repo: 'baromoddoc'
+  docPath: string
+  title: string
+  category: string
+  headingsText: string
+  linksJson: string
+  summary: string
+  content: string
+}
+
 export interface IndexStats {
   generatedAt: string
   csharpSymbols: number
@@ -209,6 +231,7 @@ export interface IndexStats {
   luaGlobals: number
   harmonyPatches: number
   consoleCommands: number
+  modDocs: number
 }
 
 export interface ToolParameterEntry {

@@ -9,6 +9,7 @@ import {
   getIndexStatusImpl,
   getIndexStatusInputSchema,
 } from './tools/get-index-status.ts'
+import { getModDocImpl, getModDocInputSchema } from './tools/get-mod-doc.ts'
 import { getXmlDefImpl, getXmlDefInputSchema } from './tools/get-xml-def.ts'
 import { listDirectoryImpl, listDirectoryInputSchema } from './tools/list-directory.ts'
 import { readCSharpSymbolImpl, readCSharpSymbolInputSchema } from './tools/read-csharp-symbol.ts'
@@ -22,6 +23,7 @@ import {
   searchLuaBindingsInputSchema,
 } from './tools/search-lua-bindings.ts'
 import { searchLuaHooksImpl, searchLuaHooksInputSchema } from './tools/search-lua-hooks.ts'
+import { searchModDocsImpl, searchModDocsInputSchema } from './tools/search-mod-docs.ts'
 import { searchSourceImpl, searchSourceInputSchema } from './tools/search-source.ts'
 import { searchXmlDefsImpl, searchXmlDefsInputSchema } from './tools/search-xml-defs.ts'
 import { searchXmlSchemaImpl, searchXmlSchemaInputSchema } from './tools/search-xml-schema.ts'
@@ -53,6 +55,8 @@ function createSandboxFromConfig(config: BaroSageConfig): MultiRootSandbox {
   return new MultiRootSandbox({
     barotrauma: config.barotraumaRepoDir,
     luacs: config.luacsRepoDir,
+    baromoddoc: config.baroModDocRepoDir,
+    basebaroplugin: config.baseBaroPluginRepoDir,
     content: config.barotraumaContentDir,
     docs: config.docsDir,
   })
@@ -152,6 +156,8 @@ export function createServer(ctx: BaroSageServerContext = {}): McpServer {
         { path: config.projectRoot, label: '<project>' },
         { path: config.barotraumaRepoDir, label: 'barotrauma:' },
         { path: config.luacsRepoDir, label: 'luacs:' },
+        { path: config.baroModDocRepoDir, label: 'baromoddoc:' },
+        { path: config.baseBaroPluginRepoDir, label: 'basebaroplugin:' },
         ...(config.barotraumaContentDir
           ? [{ path: config.barotraumaContentDir, label: 'content:' }]
           : []),
@@ -174,18 +180,18 @@ export function createServer(ctx: BaroSageServerContext = {}): McpServer {
         resources: {},
       },
       instructions:
-        'BaroSage provides indexed search and cross-referencing across Barotrauma C# source, LuaCsForBarotraumaPlugin hooks/globals/Harmony patches, [Serialize] XML schemas, XML definitions, and generated docs. Always prefer get_index_status or barosage://status to verify freshness when debugging version-specific APIs.',
+        'BaroSage provides indexed search and cross-referencing across Barotrauma C# source, LuaCsForBarotraumaPlugin hooks/globals/Harmony patches, BaseBaroPlugin template source, official BaroModDoc guides, [Serialize] XML schemas, XML definitions, and generated docs. Always prefer get_index_status or barosage://status to verify freshness when debugging version-specific APIs.',
     },
   )
 
-  // --- 11 Tools ---
+  // --- 13 Tools ---
 
   server.registerTool(
     'search_source',
     {
       title: 'Search Source Code',
       description:
-        'Regex/text search across Barotrauma, LuaCsForBarotraumaPlugin, optional vanilla Content XML, and docs using ripgrep (rg). Excludes .git and vendored Libraries/ (except BarotraumaCore) by default.',
+        'Regex/text search across Barotrauma, LuaCsForBarotraumaPlugin, BaroModDoc, BaseBaroPlugin, optional vanilla Content XML, and docs using ripgrep (rg). Excludes .git and vendored Libraries/ (except BarotraumaCore) by default.',
       inputSchema: searchSourceInputSchema,
     },
     async args => toCallToolResult(await searchSourceImpl(config, sandbox, args)),
@@ -291,6 +297,28 @@ export function createServer(ctx: BaroSageServerContext = {}): McpServer {
   )
 
   server.registerTool(
+    'search_mod_docs',
+    {
+      title: 'Search Official BaroModDoc',
+      description:
+        'Full-text search across indexed official BaroModDoc Markdown guides, XML component/event references, and native C# plugin service docs.',
+      inputSchema: searchModDocsInputSchema,
+    },
+    async args => toCallToolResult(runDbTool(db => searchModDocsImpl(db, args))),
+  )
+
+  server.registerTool(
+    'get_mod_doc',
+    {
+      title: 'Get Official BaroModDoc Page',
+      description:
+        'Fetch an official BaroModDoc Markdown page by docPath (with or without .md) or title, returning line-sliced content and related internal links.',
+      inputSchema: getModDocInputSchema,
+    },
+    async args => toCallToolResult(runDbTool(db => getModDocImpl(db, args))),
+  )
+
+  server.registerTool(
     'get_index_status',
     {
       title: 'Get Index Status',
@@ -301,7 +329,7 @@ export function createServer(ctx: BaroSageServerContext = {}): McpServer {
     async () => toCallToolResult(withReadonlyDb(db => getIndexStatusImpl(db, config))),
   )
 
-  // --- 3 Resources ---
+  // --- 5 Resources ---
 
   server.registerResource(
     'status',
@@ -398,6 +426,153 @@ export function createServer(ctx: BaroSageServerContext = {}): McpServer {
       const stat = statSync(fullPath)
       if (stat.isDirectory()) {
         throw new Error(`Documentation path is a directory: docs:${decoded}`)
+      }
+
+      const text = readFileSync(fullPath, 'utf8')
+      return {
+        contents: [
+          {
+            uri: uri.href,
+            mimeType: 'text/markdown',
+            text,
+          },
+        ],
+      }
+    },
+  )
+
+  const listModDocResources = (): Array<{
+    docPath: string
+    uri: string
+    title: string
+    category: string
+  }> => {
+    const fromDb = withReadonlyDb(db => {
+      if (!db) return null
+      try {
+        return db
+          .prepare('SELECT docPath, title, category FROM mod_docs ORDER BY category, docPath')
+          .all() as unknown as Array<{ docPath: string; title: string; category: string }>
+      } catch {
+        return null
+      }
+    })
+    if (fromDb && fromDb.length > 0) {
+      return fromDb.map(row => ({
+        docPath: row.docPath,
+        uri: `barosage://moddocs/${row.docPath}`,
+        title: row.title,
+        category: row.category,
+      }))
+    }
+    const modDocsRoot = sandbox.getRoot('baromoddoc')
+    if (!modDocsRoot) return []
+    const docsDir = join(modDocsRoot, 'docs')
+    return listMarkdownDocs(docsDir).map(entry => ({
+      docPath: entry.relativePath,
+      uri: `barosage://moddocs/${entry.relativePath}`,
+      title: entry.title,
+      category: entry.relativePath.includes('/')
+        ? entry.relativePath.startsWith('Plugins/Services/')
+          ? 'Plugins/Services'
+          : entry.relativePath.split('/')[0]
+        : 'root',
+    }))
+  }
+
+  server.registerResource(
+    'moddocs-index',
+    'barosage://moddocs/index',
+    {
+      title: 'Official BaroModDoc Index',
+      description: 'JSON index of all official BaroModDoc Markdown pages indexed in mod_docs.',
+      mimeType: 'application/json',
+    },
+    async uri => {
+      const docs = listModDocResources()
+      return {
+        contents: [
+          {
+            uri: uri.href,
+            mimeType: 'application/json',
+            text: JSON.stringify({ count: docs.length, docs }, null, 2),
+          },
+        ],
+      }
+    },
+  )
+
+  const modDocsTemplate = new ResourceTemplate('barosage://moddocs/{+docPath}', {
+    list: async () => {
+      const docs = listModDocResources()
+      return {
+        resources: docs.map(doc => ({
+          uri: doc.uri,
+          name: doc.docPath,
+          title: doc.title,
+          mimeType: 'text/markdown',
+        })),
+      }
+    },
+  })
+
+  server.registerResource(
+    'moddocs',
+    modDocsTemplate,
+    {
+      title: 'Official BaroModDoc Page',
+      description:
+        'Read an official BaroModDoc Markdown page from mod_docs (or safely via baromoddoc:docs/...) including nested paths like Plugins/Services/IBarotraumaPlugin.md.',
+      mimeType: 'text/markdown',
+    },
+    async (uri, variables) => {
+      const rawVar = variables.docPath
+      const joined = Array.isArray(rawVar) ? rawVar.join('/') : String(rawVar ?? '')
+      let decoded: string
+      try {
+        decoded = decodeURIComponent(joined)
+      } catch {
+        throw new Error(`Invalid URL encoding in docPath: "${joined}"`)
+      }
+
+      if (decoded.includes('\0') || decoded.split(/[\\/]/).includes('..')) {
+        throw new Error(`Path traversal detected in moddoc path: "${decoded}"`)
+      }
+      if (!decoded.toLowerCase().endsWith('.md')) {
+        throw new Error(`Only Markdown (.md) BaroModDoc files are exposed: "${decoded}"`)
+      }
+
+      const normalized = decoded.replaceAll('\\', '/').replace(/^\/+/, '')
+      const fromDb = withReadonlyDb(db => {
+        if (!db) return null
+        try {
+          return db
+            .prepare('SELECT content FROM mod_docs WHERE LOWER(docPath) = LOWER(?) LIMIT 1')
+            .get(normalized) as unknown as { content: string } | undefined ?? null
+        } catch {
+          return null
+        }
+      })
+
+      if (fromDb) {
+        return {
+          contents: [
+            {
+              uri: uri.href,
+              mimeType: 'text/markdown',
+              text: fromDb.content,
+            },
+          ],
+        }
+      }
+
+      const fullPath = sandbox.validateAndResolve('baromoddoc', `docs/${normalized}`)
+      if (!existsSync(fullPath)) {
+        throw new Error(`BaroModDoc page not found: baromoddoc:docs/${normalized}`)
+      }
+      const stat = statSync(fullPath)
+      if (stat.isDirectory()) {
+        throw new Error(`BaroModDoc path is a directory: baromoddoc:docs/${normalized}`)
       }
 
       const text = readFileSync(fullPath, 'utf8')

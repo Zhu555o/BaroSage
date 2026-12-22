@@ -167,11 +167,13 @@ export function inspectRepo(
 
 export function collectSourcesManifest(config: BaroSageConfig): SourcesManifest {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     generatedAt: new Date().toISOString(),
     repos: {
       barotrauma: inspectRepo('barotrauma', config.barotraumaRepoDir, config.projectRoot),
       luacs: inspectRepo('luacs', config.luacsRepoDir, config.projectRoot),
+      baromoddoc: inspectRepo('baromoddoc', config.baroModDocRepoDir, config.projectRoot),
+      basebaroplugin: inspectRepo('basebaroplugin', config.baseBaroPluginRepoDir, config.projectRoot),
       content: inspectRepo('content', config.barotraumaContentDir, config.projectRoot),
     },
   }

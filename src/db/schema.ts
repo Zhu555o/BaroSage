@@ -6,6 +6,8 @@ export interface OpenDatabaseOptions {
   readonly?: boolean
 }
 
+export const SCHEMA_VERSION = '2'
+
 export const FTS_TABLES = [
   'csharp_symbols_fts',
   'xml_serialize_props_fts',
@@ -14,6 +16,7 @@ export const FTS_TABLES = [
   'lua_globals_fts',
   'harmony_patches_fts',
   'console_commands_fts',
+  'mod_docs_fts',
 ] as const
 
 export function openDatabase(
@@ -248,6 +251,33 @@ export function initSchema(db: DatabaseSync): void {
       usage,
       help,
       content='console_commands',
+      content_rowid='id',
+      tokenize='unicode61 tokenchars ''_'''
+    );
+
+    CREATE TABLE IF NOT EXISTS mod_docs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      repo TEXT NOT NULL,
+      docPath TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      category TEXT NOT NULL,
+      headingsText TEXT NOT NULL,
+      linksJson TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      content TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_mod_docs_category ON mod_docs(category);
+    CREATE INDEX IF NOT EXISTS idx_mod_docs_title ON mod_docs(title);
+
+    CREATE VIRTUAL TABLE IF NOT EXISTS mod_docs_fts USING fts5(
+      docPath,
+      title,
+      category,
+      headingsText,
+      summary,
+      content,
+      content='mod_docs',
       content_rowid='id',
       tokenize='unicode61 tokenchars ''_'''
     );

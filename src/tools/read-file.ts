@@ -13,7 +13,7 @@ export const readFileInputSchema = z.object({
       'Scoped path like "barotrauma:Barotrauma/BarotraumaShared/SharedSource/Items/Item.cs", "luacs:SharedProject/SharedSource/Plugin.cs", "content:Items/Tools/tools.xml", or "docs:ARCHITECTURE.md" (or relative path when repo is specified).',
     ),
   repo: z
-    .enum(['barotrauma', 'luacs', 'content', 'docs'])
+    .enum(['barotrauma', 'luacs', 'baromoddoc', 'basebaroplugin', 'content', 'docs'])
     .optional()
     .describe('Optional default sandbox root when path has no scope prefix.'),
   start_line: z
@@ -145,7 +145,7 @@ export function registerReadFileTool(
     {
       title: 'Read File',
       description:
-        'Safely read a line slice from a file inside Barotrauma, LuaCsForBarotraumaPlugin, vanilla Content, or docs using MultiRootSandbox.',
+        'Safely read a line slice from a file inside Barotrauma, LuaCsForBarotraumaPlugin, BaroModDoc, BaseBaroPlugin, vanilla Content, or docs using MultiRootSandbox.',
       inputSchema: readFileInputSchema,
     },
     async args => {

@@ -41,6 +41,7 @@ export interface IndexStatusReport {
     luaGlobals: number
     harmonyPatches: number
     consoleCommands: number
+    modDocs: number
   }
   repos: RepoStatusComparison[]
   overallStatus: 'up-to-date' | 'stale' | 'missing'
@@ -103,8 +104,9 @@ export function collectIndexStatus(
         luaGlobals: 0,
         harmonyPatches: 0,
         consoleCommands: 0,
+        modDocs: 0,
       },
-      repos: (['barotrauma', 'luacs', 'content'] as const).map(repo => {
+      repos: (['barotrauma', 'luacs', 'baromoddoc', 'basebaroplugin', 'content'] as const).map(repo => {
         const live: SourceRepoManifest = liveManifest.repos[repo]
         return {
           repo,
@@ -132,6 +134,8 @@ export function collectIndexStatus(
   const metaBtVersion = getMeta(db, 'barotrauma_version')
   const metaLuacsCommit = getMeta(db, 'luacs_commit')
   const metaLuacsVersion = getMeta(db, 'luacs_game_version')
+  const metaModDocCommit = getMeta(db, 'baromoddoc_commit')
+  const metaBasePluginCommit = getMeta(db, 'basebaroplugin_commit')
   const metaContentConfigured = getMeta(db, 'content_configured')
 
   const counts = {
@@ -142,12 +146,15 @@ export function collectIndexStatus(
     luaGlobals: countTable(db, 'lua_globals'),
     harmonyPatches: countTable(db, 'harmony_patches'),
     consoleCommands: countTable(db, 'console_commands'),
+    modDocs: countTable(db, 'mod_docs'),
   }
 
   const liveContentConfigured =
     config.barotraumaContentDir !== null && existsSync(config.barotraumaContentDir)
 
-  const repos: RepoStatusComparison[] = (['barotrauma', 'luacs', 'content'] as const).map(repo => {
+  const repos: RepoStatusComparison[] = (
+    ['barotrauma', 'luacs', 'baromoddoc', 'basebaroplugin', 'content'] as const
+  ).map(repo => {
     const live = liveManifest.repos[repo]
     const indexedRepo = indexedManifest?.repos?.[repo]
 
@@ -176,10 +183,18 @@ export function collectIndexStatus(
       }
     }
 
-    const indexedCommit =
-      indexedRepo?.commit ?? (repo === 'barotrauma' ? metaBtCommit : metaLuacsCommit)
+    const fallbackMetaCommit =
+      repo === 'barotrauma'
+        ? metaBtCommit
+        : repo === 'luacs'
+          ? metaLuacsCommit
+          : repo === 'baromoddoc'
+            ? metaModDocCommit
+            : metaBasePluginCommit
+    const indexedCommit = indexedRepo?.commit ?? fallbackMetaCommit
     const indexedVersion =
-      indexedRepo?.gameVersion ?? (repo === 'barotrauma' ? metaBtVersion : metaLuacsVersion)
+      indexedRepo?.gameVersion ??
+      (repo === 'barotrauma' ? metaBtVersion : repo === 'luacs' ? metaLuacsVersion : null)
     const stale =
       (live.exists && !indexedCommit) ||
       (indexedCommit !== null && live.commit !== null && indexedCommit !== live.commit)
@@ -244,6 +259,7 @@ export function getIndexStatusImpl(
     `  lua_globals:         ${formatCount(status.counts.luaGlobals)}`,
     `  harmony_patches:     ${formatCount(status.counts.harmonyPatches)}`,
     `  console_commands:    ${formatCount(status.counts.consoleCommands)}`,
+    `  mod_docs:            ${formatCount(status.counts.modDocs)}`,
     '',
     'Source Repositories:',
   ]

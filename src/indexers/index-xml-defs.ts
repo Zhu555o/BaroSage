@@ -732,6 +732,26 @@ export async function indexXmlDefs(
     console.warn(`[index-xml-defs] Warning: LuaCs repo not found at ${config.luacsRepoDir}`)
   }
 
+  // 2b. BaseBaroPlugin template XML files (ContentPackageBuilder/**)
+  if (existsSync(config.baseBaroPluginRepoDir)) {
+    const baseBuilderDir = join(config.baseBaroPluginRepoDir, 'ContentPackageBuilder')
+    if (existsSync(baseBuilderDir)) {
+      const baseFiles = collectXmlFiles(baseBuilderDir)
+      for (const f of baseFiles) {
+        if (basename(f).toLowerCase() === 'filelist.xml') {
+          parseFilelistContentTypes(f, contentTypeMap)
+        }
+      }
+      batches.push({
+        repo: 'basebaroplugin',
+        repoRoot: config.baseBaroPluginRepoDir,
+        files: baseFiles,
+      })
+    }
+  } else {
+    console.warn(`[index-xml-defs] Warning: BaseBaroPlugin repo not found at ${config.baseBaroPluginRepoDir}`)
+  }
+
   // 3. Optional user-supplied Barotrauma vanilla Content/ directory
   let contentConfigured = false
   if (config.barotraumaContentDir && existsSync(config.barotraumaContentDir)) {

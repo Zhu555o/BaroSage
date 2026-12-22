@@ -3,15 +3,14 @@ import { dirname } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { pathToFileURL } from 'node:url'
 import { loadConfig, type BaroSageConfig } from '../config.ts'
-import { atomicBuildDatabase, setMeta } from '../db/schema.ts'
+import { atomicBuildDatabase, SCHEMA_VERSION, setMeta } from '../db/schema.ts'
 import { indexCSharp } from '../indexers/index-csharp.ts'
 import { indexLuaCs } from '../indexers/index-luacs.ts'
+import { indexModDocs } from '../indexers/index-mod-docs.ts'
 import { indexXmlDefs } from '../indexers/index-xml-defs.ts'
 import type { IndexStats } from '../types.ts'
 import { formatCount, formatDuration } from '../utils/format.ts'
 import { collectSourcesManifest } from '../utils/git-info.ts'
-
-const SCHEMA_VERSION = '1'
 
 function countTable(db: DatabaseSync, tableName: string): number {
   const row = db
@@ -34,6 +33,7 @@ export async function buildIndex(config?: BaroSageConfig): Promise<IndexStats> {
     luaGlobals: 0,
     harmonyPatches: 0,
     consoleCommands: 0,
+    modDocs: 0,
   }
 
   await atomicBuildDatabase(cfg.dbPath, async db => {
@@ -49,6 +49,10 @@ export async function buildIndex(config?: BaroSageConfig): Promise<IndexStats> {
     const luaResult = await indexLuaCs(db, cfg)
     const luaElapsed = performance.now() - luaStart
 
+    const modDocsStart = performance.now()
+    const modDocsResult = await indexModDocs(db, cfg)
+    const modDocsElapsed = performance.now() - modDocsStart
+
     stats = {
       generatedAt: new Date().toISOString(),
       csharpSymbols: countTable(db, 'csharp_symbols'),
@@ -58,6 +62,7 @@ export async function buildIndex(config?: BaroSageConfig): Promise<IndexStats> {
       luaGlobals: countTable(db, 'lua_globals'),
       harmonyPatches: countTable(db, 'harmony_patches'),
       consoleCommands: countTable(db, 'console_commands'),
+      modDocs: countTable(db, 'mod_docs'),
     }
 
     setMeta(db, 'schema_version', SCHEMA_VERSION)
@@ -68,6 +73,8 @@ export async function buildIndex(config?: BaroSageConfig): Promise<IndexStats> {
     setMeta(db, 'barotrauma_version', manifest.repos.barotrauma.gameVersion ?? '')
     setMeta(db, 'luacs_commit', manifest.repos.luacs.commit ?? '')
     setMeta(db, 'luacs_game_version', manifest.repos.luacs.gameVersion ?? '')
+    setMeta(db, 'baromoddoc_commit', manifest.repos.baromoddoc.commit ?? '')
+    setMeta(db, 'basebaroplugin_commit', manifest.repos.basebaroplugin.commit ?? '')
     setMeta(db, 'content_configured', String(xmlResult.contentConfigured))
     setMeta(
       db,
@@ -76,6 +83,7 @@ export async function buildIndex(config?: BaroSageConfig): Promise<IndexStats> {
         csharpMs: Math.round(csElapsed),
         xmlMs: Math.round(xmlElapsed),
         luacsMs: Math.round(luaElapsed),
+        modDocsMs: Math.round(modDocsElapsed),
         totalMs: Math.round(performance.now() - startedAt),
       }),
     )
@@ -88,6 +96,9 @@ export async function buildIndex(config?: BaroSageConfig): Promise<IndexStats> {
     )
     console.error(
       `[build-index] LuaCs: ${formatCount(luaResult.luaHooks)} hooks, ${formatCount(luaResult.luaGlobals)} globals, ${formatCount(luaResult.harmonyPatches)} patches, ${formatCount(luaResult.luacsCommands)} commands (${formatDuration(luaElapsed)})`,
+    )
+    console.error(
+      `[build-index] ModDocs: ${formatCount(modDocsResult.modDocs)} pages (${formatDuration(modDocsElapsed)})`,
     )
   })
 
@@ -117,6 +128,7 @@ if (isCli) {
       console.error(`  lua_globals:         ${formatCount(stats.luaGlobals)}`)
       console.error(`  harmony_patches:     ${formatCount(stats.harmonyPatches)}`)
       console.error(`  console_commands:    ${formatCount(stats.consoleCommands)}`)
+      console.error(`  mod_docs:            ${formatCount(stats.modDocs)}`)
     })
     .catch(err => {
       console.error('[build-index] Failed:', err instanceof Error ? err.stack ?? err.message : String(err))

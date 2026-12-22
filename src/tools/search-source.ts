@@ -16,7 +16,7 @@ const HARD_BUFFER_BYTES = 128 * 1024
 export const searchSourceInputSchema = z.object({
   query: z.string().min(1).describe('Ripgrep regular expression or literal search term.'),
   repo: z
-    .enum(['barotrauma', 'luacs', 'content', 'docs', 'all'])
+    .enum(['barotrauma', 'luacs', 'baromoddoc', 'basebaroplugin', 'content', 'docs', 'all'])
     .default('all')
     .describe('Target root to search.'),
   file_pattern: z
@@ -161,7 +161,14 @@ export async function searchSourceImpl(
 
   const targets: SandboxRootName[] = []
   if (repo === 'all') {
-    for (const candidate of ['barotrauma', 'luacs', 'content', 'docs'] as const) {
+    for (const candidate of [
+      'barotrauma',
+      'luacs',
+      'baromoddoc',
+      'basebaroplugin',
+      'content',
+      'docs',
+    ] as const) {
       const rootPath = sandbox.getRoot(candidate)
       if (rootPath && existsSync(rootPath)) {
         targets.push(candidate)
@@ -291,7 +298,7 @@ export function registerSearchSourceTool(
     {
       title: 'Search Source Code',
       description:
-        'Regex/text search across Barotrauma, LuaCsForBarotraumaPlugin, optional vanilla Content XML, and docs using ripgrep (rg).',
+        'Regex/text search across Barotrauma, LuaCsForBarotraumaPlugin, BaroModDoc, BaseBaroPlugin, optional vanilla Content XML, and docs using ripgrep (rg).',
       inputSchema: searchSourceInputSchema,
     },
     async args => {

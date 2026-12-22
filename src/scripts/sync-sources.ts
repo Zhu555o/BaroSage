@@ -139,13 +139,15 @@ export async function syncSources(
   if (pull && !checkOnly) {
     pullRepoFastForward('barotrauma', config.barotraumaRepoDir, config, warnings)
     pullRepoFastForward('luacs', config.luacsRepoDir, config, warnings)
+    pullRepoFastForward('baromoddoc', config.baroModDocRepoDir, config, warnings)
+    pullRepoFastForward('basebaroplugin', config.baseBaroPluginRepoDir, config, warnings)
   }
 
   const previousManifest = readPreviousManifest(config.manifestPath)
   const manifest = collectSourcesManifest(config)
   const changes: string[] = []
 
-  for (const name of ['barotrauma', 'luacs', 'content'] as const) {
+  for (const name of ['barotrauma', 'luacs', 'baromoddoc', 'basebaroplugin', 'content'] as const) {
     changes.push(...diffRepo(previousManifest?.repos[name], manifest.repos[name]))
   }
 
@@ -192,16 +194,15 @@ if (import.meta.main) {
     } else {
       console.log('All sources match data/sources-manifest.json.')
     }
-    for (const name of ['barotrauma', 'luacs', 'content'] as const) {
+    for (const name of ['barotrauma', 'luacs', 'baromoddoc', 'basebaroplugin', 'content'] as const) {
       const repo = result.manifest.repos[name]
       if (!repo.exists) {
         console.log(`  ${name}: not configured / missing`)
       } else if (name === 'content') {
         console.log(`  content: ${repo.fileCount ?? 0} XML files (${repo.path})`)
       } else {
-        console.log(
-          `  ${name}: ${repo.branch ?? '?'} @ ${repo.commit?.slice(0, 8) ?? '?'} (gameVersion=${repo.gameVersion ?? '?'})`,
-        )
+        const versionSuffix = repo.gameVersion ? ` (gameVersion=${repo.gameVersion})` : ''
+        console.log(`  ${name}: ${repo.branch ?? '?'} @ ${repo.commit?.slice(0, 8) ?? '?'}${versionSuffix}`)
       }
     }
   }

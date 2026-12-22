@@ -4,6 +4,8 @@ export interface BaroSageConfig {
   projectRoot: string
   barotraumaRepoDir: string
   luacsRepoDir: string
+  baroModDocRepoDir: string
+  baseBaroPluginRepoDir: string
   barotraumaContentDir: string | null
   dataDir: string
   dbPath: string
@@ -18,6 +20,8 @@ export interface BaroSageConfigOverrides {
   projectRoot?: string
   barotraumaRepoDir?: string
   luacsRepoDir?: string
+  baroModDocRepoDir?: string
+  baseBaroPluginRepoDir?: string
   barotraumaContentDir?: string | null
   dataDir?: string
   dbPath?: string
@@ -56,6 +60,14 @@ export function loadConfig(overrides: BaroSageConfigOverrides = {}): BaroSageCon
     projectRoot,
     overrides.luacsRepoDir ?? process.env.LUACS_REPO_DIR ?? '../LuaCsForBarotraumaPlugin',
   )
+  const baroModDocRepoDir = resolve(
+    projectRoot,
+    overrides.baroModDocRepoDir ?? process.env.BAROMODDOC_REPO_DIR ?? '../BaroModDoc',
+  )
+  const baseBaroPluginRepoDir = resolve(
+    projectRoot,
+    overrides.baseBaroPluginRepoDir ?? process.env.BASEBAROPLUGIN_REPO_DIR ?? '../BaseBaroPlugin',
+  )
   const barotraumaContentDir =
     overrides.barotraumaContentDir !== undefined
       ? resolveOptionalPath(projectRoot, overrides.barotraumaContentDir)
@@ -80,6 +92,8 @@ export function loadConfig(overrides: BaroSageConfigOverrides = {}): BaroSageCon
     projectRoot,
     barotraumaRepoDir,
     luacsRepoDir,
+    baroModDocRepoDir,
+    baseBaroPluginRepoDir,
     barotraumaContentDir,
     dataDir,
     dbPath,

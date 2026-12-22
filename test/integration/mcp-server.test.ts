@@ -47,6 +47,8 @@ describe('MCP server & HTTP transport integration', () => {
     rootDir = mkdtempSync(join(tmpdir(), 'barosage-mcp-int-'))
     const btDir = join(rootDir, 'Barotrauma')
     const luacsDir = join(rootDir, 'LuaCs')
+    const modDocDir = join(rootDir, 'BaroModDoc')
+    const basePluginDir = join(rootDir, 'BaseBaroPlugin')
     const docsDir = join(rootDir, 'docs')
     const dataDir = join(rootDir, 'data')
 
@@ -56,6 +58,16 @@ describe('MCP server & HTTP transport integration', () => {
       'namespace Barotrauma\n{\n    public partial class Item\n    {\n        public void Use() {}\n    }\n}\n',
     )
     writeFixture(luacsDir, 'SharedProject/SharedSource/Plugin.cs', 'public class Plugin {}\n')
+    writeFixture(
+      modDocDir,
+      'docs/Plugins/Services/IBarotraumaPlugin.md',
+      '# IBarotraumaPlugin\nDisk fallback plugin service doc.\n',
+    )
+    writeFixture(
+      basePluginDir,
+      'SharedProject/SharedSource/Plugin.cs',
+      'namespace ExampleMod { public partial class Plugin {} }\n',
+    )
     writeFixture(docsDir, 'ARCHITECTURE.md', '# BaroSage Architecture\nOverview.\n')
     writeFixture(docsDir, 'generated/TOOLS.md', '# MCP Tools Catalog\nNested doc content.\n')
     writeFixture(docsDir, 'notes.txt', 'Plain text should not be exposed as doc resource.\n')
@@ -65,6 +77,8 @@ describe('MCP server & HTTP transport integration', () => {
       projectRoot: rootDir,
       barotraumaRepoDir: btDir,
       luacsRepoDir: luacsDir,
+      baroModDocRepoDir: modDocDir,
+      baseBaroPluginRepoDir: basePluginDir,
       barotraumaContentDir: null,
       dataDir,
       docsDir,
@@ -73,12 +87,14 @@ describe('MCP server & HTTP transport integration', () => {
     sandbox = new MultiRootSandbox({
       barotrauma: btDir,
       luacs: luacsDir,
+      baromoddoc: modDocDir,
+      basebaroplugin: basePluginDir,
       docs: docsDir,
     })
 
     db = openDatabase(':memory:')
     initSchema(db)
-    setMeta(db, 'schema_version', '1')
+    setMeta(db, 'schema_version', '2')
     setMeta(db, 'indexed_at', '2026-12-20T12:00:00.000Z')
     db.prepare(`
       INSERT INTO csharp_symbols (
@@ -111,6 +127,19 @@ describe('MCP server & HTTP transport integration', () => {
       'item.use', 'IEventItemUse', 'OnItemUse', 'Barotrauma.Item', 'Use',
       'shared', 'Return true to cancel', '(Item item)', 'Item used', 'alias', 'Events.cs', 10,
     )
+    db.prepare(`
+      INSERT INTO mod_docs (repo, docPath, title, category, headingsText, linksJson, summary, content)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      'baromoddoc',
+      'Plugins/Services/IBarotraumaPlugin.md',
+      'IBarotraumaPlugin',
+      'Plugins/Services',
+      '# IBarotraumaPlugin\n## Methods',
+      '["Plugins/GettingStarted.md"]',
+      'Core plugin lifecycle interface.',
+      '# IBarotraumaPlugin\n\nCore plugin lifecycle interface.\n',
+    )
     rebuildFts(db)
   })
 
@@ -119,7 +148,7 @@ describe('MCP server & HTTP transport integration', () => {
     rmSync(rootDir, { recursive: true, force: true })
   })
 
-  it('registers all 11 tools, 3 resources/templates, and serves tool & nested doc calls over InMemoryTransport', async () => {
+  it('registers all 13 tools, 5 resources/templates, and serves tool & nested doc/moddoc calls over InMemoryTransport', async () => {
     const server = createServer({ config, db, sandbox })
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
     const client = new Client({ name: 'integration-test', version: '1.0.0' })
@@ -127,7 +156,7 @@ describe('MCP server & HTTP transport integration', () => {
 
     try {
       const { tools } = await client.listTools()
-      assert.equal(tools.length, 11)
+      assert.equal(tools.length, 13)
       assert.deepEqual(
         tools.map(t => t.name).sort(),
         TOOL_CATALOG.map(t => t.name).sort(),
@@ -137,19 +166,37 @@ describe('MCP server & HTTP transport integration', () => {
       const uris = resources.map(r => r.uri)
       assert.ok(uris.includes('barosage://status'))
       assert.ok(uris.includes('barosage://docs/index'))
+      assert.ok(uris.includes('barosage://moddocs/index'))
       assert.ok(uris.includes('barosage://docs/ARCHITECTURE.md'))
       assert.ok(uris.includes('barosage://docs/generated/TOOLS.md'))
+      assert.ok(uris.includes('barosage://moddocs/Plugins/Services/IBarotraumaPlugin.md'))
       assert.ok(!uris.includes('barosage://docs/notes.txt'))
 
       const { resourceTemplates } = await client.listResourceTemplates()
       assert.ok(resourceTemplates.some(t => t.uriTemplate === 'barosage://docs/{+docPath}'))
+      assert.ok(resourceTemplates.some(t => t.uriTemplate === 'barosage://moddocs/{+docPath}'))
 
       const statusRes = await client.readResource({ uri: 'barosage://status' })
       const statusText = 'text' in statusRes.contents[0] ? statusRes.contents[0].text : ''
       assert.ok(!statusText.includes(rootDir), 'barosage://status must not leak host rootDir')
-      const statusJson = JSON.parse(statusText) as { counts: { csharpSymbols: number; luaHooks: number } }
+      const statusJson = JSON.parse(statusText) as { counts: { csharpSymbols: number; luaHooks: number; modDocs: number } }
       assert.equal(statusJson.counts.csharpSymbols, 1)
       assert.equal(statusJson.counts.luaHooks, 1)
+      assert.equal(statusJson.counts.modDocs, 1)
+
+      const modDocsIndexRes = await client.readResource({ uri: 'barosage://moddocs/index' })
+      const modDocsIndexText = 'text' in modDocsIndexRes.contents[0] ? modDocsIndexRes.contents[0].text : ''
+      assert.ok(!modDocsIndexText.includes(rootDir), 'barosage://moddocs/index must not leak host rootDir')
+      const modDocsIndex = JSON.parse(modDocsIndexText) as { count: number; docs: Array<{ docPath: string }> }
+      assert.equal(modDocsIndex.count, 1)
+      assert.equal(modDocsIndex.docs[0].docPath, 'Plugins/Services/IBarotraumaPlugin.md')
+
+      const nestedModDoc = await client.readResource({ uri: 'barosage://moddocs/Plugins/Services/IBarotraumaPlugin.md' })
+      const nestedModDocText = 'text' in nestedModDoc.contents[0] ? nestedModDoc.contents[0].text : ''
+      assert.match(nestedModDocText, /Core plugin lifecycle interface/)
+
+      await assert.rejects(() => client.readResource({ uri: 'barosage://moddocs/../BaroAutoDoc/Program.cs' }))
+      await assert.rejects(() => client.readResource({ uri: 'barosage://moddocs/notes.txt' }))
 
       const docsIndexRes = await client.readResource({ uri: 'barosage://docs/index' })
       const docsIndexText = 'text' in docsIndexRes.contents[0] ? docsIndexRes.contents[0].text : ''
@@ -193,6 +240,19 @@ describe('MCP server & HTTP transport integration', () => {
       const statusTool = await client.callTool({ name: 'get_index_status', arguments: {} })
       assert.equal(Boolean(statusTool.isError), false)
       assert.match((statusTool.content as Array<{ text: string }>)[0].text, /lua_hooks:\s+1/)
+      assert.match((statusTool.content as Array<{ text: string }>)[0].text, /mod_docs:\s+1/)
+
+      const modDocSearch = await client.callTool({ name: 'search_mod_docs', arguments: { query: 'IBarotraumaPlugin' } })
+      assert.equal(Boolean(modDocSearch.isError), false)
+      assert.match((modDocSearch.content as Array<{ text: string }>)[0].text, /Plugins\/Services\/IBarotraumaPlugin\.md/)
+
+      const modDocGet = await client.callTool({ name: 'get_mod_doc', arguments: { doc_path: 'Plugins/Services/IBarotraumaPlugin' } })
+      assert.equal(Boolean(modDocGet.isError), false)
+      assert.match((modDocGet.content as Array<{ text: string }>)[0].text, /Core plugin lifecycle interface/)
+
+      const baseRead = await client.callTool({ name: 'read_file', arguments: { path: 'basebaroplugin:SharedProject/SharedSource/Plugin.cs' } })
+      assert.equal(Boolean(baseRead.isError), false)
+      assert.match((baseRead.content as Array<{ text: string }>)[0].text, /namespace ExampleMod/)
 
       const badRead = await client.callTool({ name: 'read_file', arguments: { path: 'docs:../Barotrauma/missing.cs' } })
       assert.equal(badRead.isError, true)
