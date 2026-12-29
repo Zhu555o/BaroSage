@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-22T03:42:18.600Z",
+  "generatedAt": "2026-12-29T07:19:23.848Z",
   "repos": {
     "barotrauma": {
       "name": "barotrauma",
@@ -8,10 +8,10 @@
       "exists": true,
       "remoteUrl": "https://github.com/FakeFishGames/Barotrauma",
       "branch": "master",
-      "commit": "0ff1b79907df375b6edfc053d06435dc9f06eb4d",
-      "commitDate": "2026-12-16T16:38:30+02:00",
+      "commit": "421399c809e4c56ee7ceb0427ab2c6eb1796152a",
+      "commitDate": "2026-12-21T14:25:25+02:00",
       "commitSubject": "Update bug report template",
-      "gameVersion": "1.15.40.0",
+      "gameVersion": "1.15.41.0",
       "modVersion": null
     },
     "luacs": {
@@ -20,9 +20,9 @@
       "exists": true,
       "remoteUrl": "https://github.com/Luatrauma/LuaCsForBarotraumaPlugin",
       "branch": "master",
-      "commit": "0be8b9e82da911967ca699f984a18cad984cf3a0",
-      "commitDate": "2026-12-16T11:36:52-03:00",
-      "commitSubject": "Fix borked character create harmony patch",
+      "commit": "b424de54756463686f0c87863cf16b6061019575",
+      "commitDate": "2026-12-20T16:28:30-03:00",
+      "commitSubject": "Fix AssignOnClientRequestExecute being internal",
       "gameVersion": "1.15.4.0",
       "modVersion": "1.0.0"
     },

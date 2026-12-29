@@ -14,8 +14,8 @@ Inspired by [RimSage](https://github.com/realloon/RimSage), BaroSage replaces Bu
 <!-- AUTO-GENERATED:START:STATUS -->
 | Metric | Current Snapshot |
 | --- | --- |
-| Barotrauma | `0ff1b799` (v1.15.40.0) |
-| LuaCsForBarotraumaPlugin | `0be8b9e8` (game v1.15.4.0, mod v1.0.0) |
+| Barotrauma | `421399c8` (v1.15.41.0) |
+| LuaCsForBarotraumaPlugin | `b424de54` (game v1.15.4.0, mod v1.0.0) |
 | BaroModDoc | `393fa727` |
 | BaseBaroPlugin | `19105acb` |
 | Vanilla `Content/` XML | optional (`BAROTRAUMA_CONTENT_DIR` unset) |

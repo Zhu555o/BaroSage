@@ -14,8 +14,8 @@ BaroSage 是一个基于本地 **Node.js** 运行的 **MCP（模型上下文协�
 <!-- AUTO-GENERATED:START:STATUS -->
 | 指标 | 当前快照 |
 | --- | --- |
-| Barotrauma | `0ff1b799`（v1.15.40.0） |
-| LuaCsForBarotraumaPlugin | `0be8b9e8`（游戏 v1.15.4.0，模组 v1.0.0） |
+| Barotrauma | `421399c8`（v1.15.41.0） |
+| LuaCsForBarotraumaPlugin | `b424de54`（游戏 v1.15.4.0，模组 v1.0.0） |
 | BaroModDoc | `393fa727` |
 | BaseBaroPlugin | `19105acb` |
 | 原版 `Content/` XML | 可选（未配置 `BAROTRAUMA_CONTENT_DIR`） |
